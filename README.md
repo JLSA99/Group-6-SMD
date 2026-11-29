@@ -70,3 +70,18 @@ _To be filled in once the stack is decided: install steps, how to start the back
 ## Team
 
 Sara F., Blas G., Tomas M., Emile H., Susana P., Jose Luis.
+
+## Conventions
+
+- **Stack**: FastAPI + SQLAlchemy + SQLite
+- **Package layout**: `app/modules/<module_name>/`
+- **API routes**: all under `/api/<module>/`
+- **Money**: stored as `Decimal` / `Numeric(10, 2)`
+- **Dates**: stored as `DateTime` with timezone
+
+## How to start the API
+
+```bash
+uv run uvicorn app.main:app --reload
+
+Then open [127.0.0.1/docs](http://127.0.0.1:8000/docs)
