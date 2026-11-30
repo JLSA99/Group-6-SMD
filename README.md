@@ -187,7 +187,29 @@ within a few days, so modules are integrated continuously and conflicts stay sma
 
 ## ▶️ How to run it
 
-> 🚧 Coming with the containers milestone: `cp .env.example .env`, then `docker compose up`.
+**With Docker** (API + PostgreSQL):
+
+```bash
+cp .env.example .env          # then change the password in .env
+docker compose up --build
+```
+
+**Without Docker** (local SQLite file, needs [uv](https://docs.astral.sh/uv/)):
+
+```bash
+uv sync
+uv run uvicorn app.main:app --reload
+```
+
+Then open <http://127.0.0.1:8000/docs> to try the endpoints.
+
+**Checks before opening a pull request:**
+
+```bash
+uv run ruff format .
+uv run ruff check .
+uv run pytest
+```
 
 ---
 
