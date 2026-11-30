@@ -1,0 +1,33 @@
+"""Shopping Detective API.
+
+Run it locally with:
+    uv run uvicorn app.main:app --reload
+or with Docker:
+    docker compose up --build
+Then open http://127.0.0.1:8000/docs to try the endpoints.
+"""
+
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+
+from app.database import Base, engine
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Create the tables if they do not exist yet.
+    # (Temporary: the Database shared job may replace this with migrations.)
+    Base.metadata.create_all(bind=engine)
+    yield
+
+
+app = FastAPI(title="Shopping Detective API", lifespan=lifespan)
+
+# Each module adds its router here:
+# app.include_router(<module>.router.router)
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
