@@ -1,6 +1,7 @@
 # Starts the whole app: the PostgreSQL database and the API.
 #   cp .env.example .env
 #   docker compose up --build
+# Docker Compose reads the values of ${...} from the .env file.
 # Shared job: containers and configuration (Blas G.).
 
 services:
@@ -20,7 +21,8 @@ services:
 
   api:
     build: .
-    env_file: .env
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
     ports:
       - "8000:8000"
     depends_on:
