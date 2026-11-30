@@ -1,0 +1,20 @@
+[project]
+name = "group-6-smd"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Jose Luis", email = "336903163+JLSA99@users.noreply.github.com" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "fastapi[standard]>=0.165.0",
+    "sqlalchemy>=2.1.9",
+]
+
+[project.scripts]
+group-6-smd = "group_6_smd:main"
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14.0"]
+build-backend = "uv_build"
