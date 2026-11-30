@@ -12,6 +12,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.database import Base, engine
+from app.users import router as users_router
 
 
 @asynccontextmanager
@@ -25,7 +26,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Shopping Detective API", lifespan=lifespan)
 
 # Each module adds its router here:
-# app.include_router(<module>.router.router)
+app.include_router(users_router.router)
 
 
 @app.get("/health")
