@@ -5,10 +5,24 @@
 Decimal amounts are returned as strings in JSON ("999.00").
 """
 
-from datetime import datetime
+from datetime import datetime, timezone
 from decimal import Decimal
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+
+
+def as_utc(value):
+    """Return the timestamp in UTC, so JSON always ends in "Z".
+
+    SQLite loses the time zone (we store UTC); PostgreSQL keeps it.
+    """
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
+UtcDatetime = Annotated[datetime, AfterValidator(as_utc)]
 
 # ---------- Users ----------
 
@@ -26,7 +40,7 @@ class UserOut(BaseModel):
     id: int
     email: str
     name: str
-    created_at: datetime
+    created_at: UtcDatetime
 
 
 # ---------- Price alerts ----------
@@ -48,4 +62,4 @@ class PriceAlertOut(BaseModel):
     target_price: Decimal
     currency: str
     is_active: bool
-    created_at: datetime
+    created_at: UtcDatetime
