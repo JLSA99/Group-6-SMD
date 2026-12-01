@@ -27,11 +27,27 @@ UtcDatetime = Annotated[datetime, AfterValidator(as_utc)]
 # ---------- Users ----------
 
 
+# Simple check: something@something.something
+EMAIL_PATTERN = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
+
+
 class UserCreate(BaseModel):
-    # Simple check: something@something.something
-    email: str = Field(max_length=255, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    email: str = Field(max_length=255, pattern=EMAIL_PATTERN)
     name: str = Field(min_length=1, max_length=100)
     password: str = Field(min_length=8, max_length=128)
+
+
+class UserUpdate(BaseModel):
+    """PATCH: only the fields sent are changed."""
+
+    email: str | None = Field(default=None, max_length=255, pattern=EMAIL_PATTERN)
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    password: str | None = Field(default=None, min_length=8, max_length=128)
+
+
+class LoginIn(BaseModel):
+    email: str = Field(max_length=255)
+    password: str = Field(max_length=128)
 
 
 class UserOut(BaseModel):
@@ -51,6 +67,14 @@ class PriceAlertCreate(BaseModel):
     product_id: int
     target_price: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
     currency: str = Field(default="EUR", min_length=3, max_length=3)
+
+
+class PriceAlertUpdate(BaseModel):
+    """PATCH: only the fields sent are changed. For another product, create a new alert."""
+
+    target_price: Decimal | None = Field(default=None, gt=0, max_digits=12, decimal_places=2)
+    currency: str | None = Field(default=None, min_length=3, max_length=3)
+    is_active: bool | None = None
 
 
 class PriceAlertOut(BaseModel):

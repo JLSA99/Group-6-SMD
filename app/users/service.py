@@ -51,7 +51,35 @@ def create_user(db: Session, data: schemas.UserCreate):
 
 
 def list_users(db: Session):
-    return db.query(models.User).all()
+    return db.query(models.User).order_by(models.User.id).all()
+
+
+def authenticate(db: Session, email, password):
+    """The user with this email and password, or None if either is wrong."""
+    user = get_user_by_email(db, email)
+    if user is None or not check_password(password, user.password_hash):
+        return None
+    return user
+
+
+def update_user(db: Session, user, data: schemas.UserUpdate):
+    """Change only the fields that were sent (and are not empty)."""
+    if data.email is not None:
+        user.email = data.email.lower()
+    if data.name is not None:
+        user.name = data.name
+    if data.password is not None:
+        user.password_hash = hash_password(data.password)
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+def delete_user(db: Session, user):
+    """Delete a user and their price alerts (the alerts cannot exist without the user)."""
+    db.query(models.PriceAlert).filter(models.PriceAlert.user_id == user.id).delete()
+    db.delete(user)
+    db.commit()
 
 
 # ---------- Price alerts ----------
@@ -74,7 +102,29 @@ def list_alerts(db: Session, user_id=None):
     query = db.query(models.PriceAlert)
     if user_id is not None:
         query = query.filter(models.PriceAlert.user_id == user_id)
-    return query.all()
+    return query.order_by(models.PriceAlert.id).all()
+
+
+def get_alert(db: Session, alert_id):
+    return db.get(models.PriceAlert, alert_id)
+
+
+def update_alert(db: Session, alert, data: schemas.PriceAlertUpdate):
+    """Change only the fields that were sent (and are not empty)."""
+    if data.target_price is not None:
+        alert.target_price = data.target_price
+    if data.currency is not None:
+        alert.currency = data.currency.upper()
+    if data.is_active is not None:
+        alert.is_active = data.is_active
+    db.commit()
+    db.refresh(alert)
+    return alert
+
+
+def delete_alert(db: Session, alert):
+    db.delete(alert)
+    db.commit()
 
 
 # ---------- Alerts against the current lowest price ----------

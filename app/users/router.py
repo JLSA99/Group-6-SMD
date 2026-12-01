@@ -25,6 +25,16 @@ def list_users(db: Session = Depends(get_db)):
     return service.list_users(db)
 
 
+@router.post("/login", response_model=schemas.UserOut)
+def login(data: schemas.LoginIn, db: Session = Depends(get_db)):
+    # The same message for a wrong email and a wrong password, so nobody can find out
+    # which emails have an account.
+    user = service.authenticate(db, data.email, data.password)
+    if user is None:
+        raise HTTPException(status_code=401, detail="Wrong email or password")
+    return user
+
+
 # ---------- Price alerts ----------
 
 
@@ -78,3 +88,65 @@ def alerts_triggered(
     # /api/users/alerts/triggered?user_id=1 -> only the alerts whose target is reached
     statuses = alert_status_or_error(db, user_id, get_lowest_offer)
     return [status for status in statuses if status["triggered"]]
+
+
+# ---------- One price alert ----------
+# After /alerts/status and /alerts/triggered, and only for numbers ({alert_id:int}),
+# so those two words are never read as an alert id.
+
+
+def alert_or_404(db, alert_id):
+    alert = service.get_alert(db, alert_id)
+    if alert is None:
+        raise HTTPException(status_code=404, detail="Price alert not found")
+    return alert
+
+
+@router.get("/alerts/{alert_id:int}", response_model=schemas.PriceAlertOut)
+def read_alert(alert_id: int, db: Session = Depends(get_db)):
+    return alert_or_404(db, alert_id)
+
+
+@router.patch("/alerts/{alert_id:int}", response_model=schemas.PriceAlertOut)
+def update_alert(alert_id: int, data: schemas.PriceAlertUpdate, db: Session = Depends(get_db)):
+    # For example {"target_price": "4.50"} or {"is_active": false} to pause it.
+    return service.update_alert(db, alert_or_404(db, alert_id), data)
+
+
+@router.delete("/alerts/{alert_id:int}", status_code=204)
+def delete_alert(alert_id: int, db: Session = Depends(get_db)):
+    service.delete_alert(db, alert_or_404(db, alert_id))
+
+
+# ---------- One user ----------
+# Last, and only for numbers ({user_id:int}), so /api/users/alerts and
+# /api/users/login are never read as a user id.
+
+
+def user_or_404(db, user_id):
+    user = service.get_user(db, user_id)
+    if user is None:
+        raise HTTPException(status_code=404, detail="User not found")
+    return user
+
+
+@router.get("/{user_id:int}", response_model=schemas.UserOut)
+def read_user(user_id: int, db: Session = Depends(get_db)):
+    return user_or_404(db, user_id)
+
+
+@router.patch("/{user_id:int}", response_model=schemas.UserOut)
+def update_user(user_id: int, data: schemas.UserUpdate, db: Session = Depends(get_db)):
+    user = user_or_404(db, user_id)
+    # The new email cannot belong to another user.
+    if data.email is not None:
+        owner = service.get_user_by_email(db, data.email)
+        if owner is not None and owner.id != user.id:
+            raise HTTPException(status_code=409, detail="A user with this email already exists")
+    return service.update_user(db, user, data)
+
+
+@router.delete("/{user_id:int}", status_code=204)
+def delete_user(user_id: int, db: Session = Depends(get_db)):
+    # Also deletes the user's price alerts.
+    service.delete_user(db, user_or_404(db, user_id))
