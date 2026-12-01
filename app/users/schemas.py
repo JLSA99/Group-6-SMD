@@ -63,3 +63,21 @@ class PriceAlertOut(BaseModel):
     currency: str
     is_active: bool
     created_at: UtcDatetime
+
+
+class AlertStatusOut(BaseModel):
+    """An alert next to the current lowest price of its product (from prices)."""
+
+    alert_id: int
+    user_id: int
+    product_id: int
+    target_price: Decimal
+    currency: str
+    # None while the product has no prices yet.
+    current_price: Decimal | None
+    store_id: int | None
+    observed_at: UtcDatetime | None
+    # How far the product is from the target: current price - target price.
+    # Zero or negative means the target is reached.
+    difference: Decimal | None
+    triggered: bool

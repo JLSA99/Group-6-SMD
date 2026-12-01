@@ -75,3 +75,50 @@ def list_alerts(db: Session, user_id=None):
     if user_id is not None:
         query = query.filter(models.PriceAlert.user_id == user_id)
     return query.all()
+
+
+# ---------- Alerts against the current lowest price ----------
+
+
+def alert_status(db: Session, user_id, get_lowest_offer):
+    """Each active alert of a user next to the current lowest price of its product.
+
+    `get_lowest_offer(product_id)` asks the prices module (see prices_client.py) and
+    returns the cheapest current offer, or None if the product has no prices yet.
+    An alert is triggered when that price is at or below the target, in the same currency.
+    """
+    alerts = (
+        db.query(models.PriceAlert)
+        .filter(models.PriceAlert.user_id == user_id, models.PriceAlert.is_active.is_(True))
+        .order_by(models.PriceAlert.id)
+        .all()
+    )
+
+    lowest_by_product = {}  # ask prices only once per product
+    result = []
+    for alert in alerts:
+        if alert.product_id not in lowest_by_product:
+            lowest_by_product[alert.product_id] = get_lowest_offer(alert.product_id)
+        offer = lowest_by_product[alert.product_id]
+
+        status = {
+            "alert_id": alert.id,
+            "user_id": alert.user_id,
+            "product_id": alert.product_id,
+            "target_price": alert.target_price,
+            "currency": alert.currency,
+            "current_price": None,
+            "store_id": None,
+            "observed_at": None,
+            "difference": None,
+            "triggered": False,
+        }
+        # Prices in another currency cannot be compared with the target.
+        if offer is not None and offer.get("currency", "EUR") == alert.currency:
+            status["current_price"] = offer["price"]
+            status["store_id"] = offer.get("store_id")
+            status["observed_at"] = offer.get("observed_at")
+            status["difference"] = offer["price"] - alert.target_price
+            status["triggered"] = offer["price"] <= alert.target_price
+        result.append(status)
+    return result
