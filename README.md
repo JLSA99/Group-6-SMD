@@ -183,6 +183,34 @@ within a few days, so modules are integrated continuously and conflicts stay sma
 6. 🔒 **`main` is protected**: no direct pushes; merged with a **merge commit**.
 7. 🏁 **Milestones are tagged** on the reviewed commit of `main` (`m1`, `m2`, …).
 
+### 👀 Code review rules
+
+Every pull request is reviewed and approved by **one other member** before it is merged. The author never approves or merges their own PR alone.
+
+**Before asking for a review, the author:**
+
+- links the issue (`Closes #12`) and explains what changed and how to try it
+- keeps the PR small: one module or one task
+- runs `uv run ruff check`, `uv run ruff format --check` and `uv run pytest` locally, and they pass
+- commits no generated or local files (`__pycache__/`, `.db` files, `.env`, `.venv/`)
+
+**The reviewer checks:**
+
+| | Question |
+|---|---|
+| 🧩 **Scope** | Does the PR only touch its own module (`app/<module>/`, `tests/<module>/`)? Shared files (`app/main.py`, `pyproject.toml`) change only where needed. |
+| 📐 **Conventions** | Routes under `/api/<module>`; money as `Decimal` / `NUMERIC(12, 2)`, returned as strings; timestamps in UTC; personal data has a `user_id`. |
+| 🔗 **Boundaries** | Other modules are reached through their API, never their tables or code: references to them are plain ids, without `ForeignKey`. |
+| ▶️ **It runs** | The API starts and the new endpoints work in `/docs`; from M3 on, the tests cover them and the CI is green. |
+
+**How we review:**
+
+- ✅ **Approve** when it is ready; 💬 **Comment** for suggestions that don't block; ❌ **Request changes** when something must be fixed before merging.
+- Comments are specific and kind: say what and why, and suggest a fix.
+- The author answers every comment, pushes the fixes and asks for a new review.
+- Reviews are done within **24 hours** of the request.
+- After approval, the **author** merges with a **merge commit**.
+
 ---
 
 ## ▶️ How to run it
