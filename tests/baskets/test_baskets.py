@@ -12,6 +12,7 @@ def test_create_list_with_items(client):
     assert body["id"] == 1
     assert body["name"] == "Christmas gifts"
     assert [(i["product_id"], i["quantity"]) for i in body["items"]] == [(12, 2), (7, 1)]
+    assert body["created_at"].endswith("Z")
 
 
 def test_list_is_read_back_from_the_database(client):
