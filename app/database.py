@@ -85,8 +85,8 @@ def utc_now():
     return datetime.now(timezone.utc)
 
 
-# The idea in simple words:
-# almost every table needs to know when a row was created and when it was last changed.
+# Step 8: Add created and updated dates to any table.
+# Almost every table needs to know when a row was created and when it was last changed.
 class TimestampMixin:
     """Adds created_at and updated_at (UTC) to a table: class Store(TimestampMixin, Base)."""
 
@@ -96,7 +96,7 @@ class TimestampMixin:
     )
 
 
-# Step 8: Give each request its own session.
+# Step 9: Give each request its own session.
 # Each time someone calls our API, we open a session, hand it over with yield,
 # and always close it at the end, even if something went wrong.
 def get_db():
