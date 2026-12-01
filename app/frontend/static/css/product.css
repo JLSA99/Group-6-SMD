@@ -1,0 +1,176 @@
+/* Product page (lane C). Loads after app.css: colours only from the tokens. */
+
+.back {
+  display: inline-flex; align-items: center; gap: 4px; justify-self: start; min-height: 44px;
+  margin-left: -6px; padding: 0 10px 0 4px; border-radius: 12px;
+  font-size: 13.5px; font-weight: 500; color: var(--muted);
+  transition: color 150ms var(--ease), background-color 150ms var(--ease), transform 150ms var(--ease);
+}
+.back svg { width: 18px; height: 18px; transition: transform 150ms var(--ease); }
+.back:hover { color: var(--text); background: var(--card); }
+.back:hover svg { transform: translateX(-2px); }
+.back:active { transform: scale(0.97); }
+
+/* ---------- header: photo + info ---------- */
+.pdp { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 32px; align-items: start; }
+.pdp-photo { width: 100%; aspect-ratio: 1; max-height: 360px; }
+.pdp-photo .ph {
+  position: relative; display: grid; place-items: center; width: 100%; height: 100%;
+  background: var(--img-bg, var(--raised)); border-radius: var(--radius); overflow: hidden;
+}
+.pdp-photo .ph img {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: 20px;
+  opacity: 0; transition: opacity 200ms var(--ease);
+}
+.pdp-photo .ph.loaded img { opacity: 1; }
+.pdp-photo .ph.loaded .ph-fallback { display: none; }
+.pdp-photo .ph-fallback { font-size: 48px; font-weight: 600; color: var(--faint); letter-spacing: -0.02em; }
+
+.pdp-info { display: grid; gap: 14px; align-content: start; min-width: 0; padding-top: 4px; }
+.pdp-brand { font-size: 13px; font-weight: 500; color: var(--muted); }
+.pdp-info h1 { font-size: 28px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.15; text-wrap: balance; }
+.pdp-price { display: grid; gap: 4px; margin-top: 4px; }
+.pdp-price .s { white-space: normal; }
+.price-line { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.pdp-price .amount { font-size: 40px; }
+.change-badge {
+  display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: 14px;
+  background: var(--raised); font-size: 13px; font-weight: 500;
+}
+.pdp-actions { margin-top: 6px; }
+.pdp-actions .btn { height: 44px; padding: 0 20px; border-radius: 22px; }
+
+/* ---------- two columns under the header ---------- */
+.pdp-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.pdp-col { display: grid; gap: 20px; min-width: 0; }
+.card h2, .chart-top h2 { font-size: 15.5px; font-weight: 600; }
+.pdp-grid .card { padding-bottom: 16px; }
+
+/* ---------- compare stores ---------- */
+.offer {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) auto auto; gap: 14px; align-items: center;
+  min-height: 64px; padding: 10px 10px; margin: 0 -10px; border-radius: 14px;
+  transition: background-color 150ms var(--ease), transform 150ms var(--ease);
+}
+.offer + .offer { box-shadow: 0 -1px 0 var(--line); }
+a.offer:hover { background: var(--raised); box-shadow: none; }
+a.offer:hover + .offer { box-shadow: none; }
+a.offer:active { transform: scale(0.99); }
+.store-tile {
+  width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center;
+  background: var(--chip); font-size: 13px; font-weight: 600; letter-spacing: 0.02em;
+}
+.offer-main { display: grid; gap: 2px; min-width: 0; }
+.offer-name { display: flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 500; min-width: 0; }
+.offer-meta { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.quiet { color: var(--muted); }
+.offer-price { display: grid; justify-items: end; gap: 1px; white-space: nowrap; }
+.offer-price b { font-size: 15.5px; font-weight: 600; }
+.diff { font-size: 12.5px; color: var(--muted); }
+.offer-go {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 18px;
+  background: var(--raised); font-size: 13px; font-weight: 500; white-space: nowrap;
+  transition: background-color 150ms var(--ease);
+}
+.offer-go svg { width: 15px; height: 15px; transition: transform 150ms var(--ease); }
+a.offer:hover .offer-go { background: var(--chip); }
+a.offer:hover .offer-go svg { transform: translate(2px, -2px); }
+.offer-go.none { background: none; color: var(--muted); padding: 0; }
+
+/* ---------- price by store ---------- */
+.bars { list-style: none; padding: 0; display: grid; gap: 14px; padding-top: 8px; }
+.bar-row { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: 12px; align-items: center; font-size: 13.5px; }
+.bar-name { color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar-track { height: 10px; border-radius: 5px; background: var(--raised); overflow: hidden; }
+.bar-track i {
+  display: block; width: 100%; height: 100%; border-radius: 5px; background: var(--faint);
+  transform-origin: left; transform: scaleX(0); transition: transform 250ms var(--ease);
+}
+.bar-track i.best-bar { background: var(--accent); }
+.bars.in .bar-track i { transform: scaleX(var(--w)); }
+.bar-val { color: var(--text); font-weight: 500; text-align: right; min-width: 74px; white-space: nowrap; }
+
+/* ---------- chart ---------- */
+.table-toggle {
+  display: inline-flex; align-items: center; min-height: 44px; margin-top: 4px; padding: 0 4px; border-radius: 8px;
+  font-size: 13px; font-weight: 500; color: var(--accent); transition: opacity 150ms var(--ease);
+}
+.table-toggle:hover { text-decoration: underline; text-underline-offset: 3px; }
+.table-wrap { max-height: 260px; overflow: auto; border-top: 1px solid var(--line); }
+.table-wrap:not([hidden]) { animation: fade-in 200ms var(--ease); }
+.price-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.price-table th, .price-table td { padding: 9px 8px; text-align: left; border-bottom: 1px solid var(--line); }
+.price-table thead th { position: sticky; top: 0; background: var(--card); color: var(--muted); font-weight: 500; }
+.price-table tbody th { font-weight: 400; color: var(--muted); }
+.price-table td:nth-child(2) { font-weight: 500; }
+
+/* ---------- good time to buy ---------- */
+.range { padding: 18px 0 6px; }
+.range-track { position: relative; height: 6px; border-radius: 3px; background: var(--raised); }
+.range-mark {
+  position: absolute; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%;
+  background: var(--accent); border: 3px solid var(--card);
+}
+.range-ends { display: flex; justify-content: space-between; margin-top: 12px; font-size: 14px; font-weight: 600; }
+.range-ends span { display: grid; gap: 1px; }
+.range-ends span:last-child { text-align: right; }
+.range-ends small { font-size: 12px; font-weight: 400; color: var(--muted); }
+.stat-row { display: flex; justify-content: space-between; align-items: baseline; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 14px; }
+.stat-row .s { margin: 0; }
+.stat-row b { font-weight: 600; }
+
+/* ---------- alert sheet ---------- */
+.quick { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip-btn {
+  display: inline-flex; flex-direction: column; align-items: flex-start; gap: 1px; min-height: 44px; padding: 6px 14px;
+  border-radius: 14px; background: var(--raised); border: 1px solid var(--line); font-size: 13.5px; font-weight: 500;
+  transition: background-color 150ms var(--ease), transform 150ms var(--ease);
+}
+.chip-btn small { font-size: 12px; font-weight: 400; color: var(--muted); }
+.chip-btn:hover { background: var(--chip); }
+.chip-btn:active { transform: scale(0.97); }
+.form-msg.existing:empty { display: none; }
+.form-msg.existing { padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); color: var(--text); }
+
+/* ---------- loading skeleton, same layout as the page ---------- */
+.sk-block, .sk-line, .sk-pill, .sk-card { position: relative; overflow: hidden; background: var(--raised); }
+/* the shimmer itself lives in app.css */
+.sk-block { border-radius: var(--radius); }
+.sk-line { display: block; height: 14px; border-radius: 7px; }
+.sk-line.lg { height: 28px; }
+.sk-line.xl { height: 44px; border-radius: 10px; }
+.sk-pill { display: block; width: 110px; height: 44px; border-radius: 22px; }
+.sk-card { height: 150px; border-radius: var(--radius); }
+.sk-card.tall { height: 300px; }
+[aria-busy="true"] .pdp-info { gap: 16px; }
+
+/* ---------- tablets and phones ---------- */
+@media (max-width: 960px) {
+  .pdp-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 768px) {
+  .pdp { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .pdp-photo { max-width: 360px; max-height: 360px; margin: 0 auto; }
+  .pdp-info h1 { font-size: 24px; }
+  .pdp-price .amount { font-size: 36px; }
+  .pdp-actions { display: grid; grid-template-columns: 1fr; }
+  .pdp-actions .btn { width: 100%; }
+  .offer { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; }
+  .offer-go { min-width: 44px; min-height: 44px; justify-content: center; padding: 0; border-radius: 22px; grid-column: auto; }
+  .offer-go .go-text { display: none; }
+  .offer-go.none { display: none; }
+  .offer { grid-template-columns: 44px minmax(0, 1fr) auto 44px; }
+  .offer-name { flex-wrap: wrap; gap: 2px 8px; }
+  .offer-meta { white-space: normal; }
+  .bar-row { grid-template-columns: 80px minmax(0, 1fr) auto; gap: 10px; }
+  .bar-val { min-width: 64px; }
+  .chart-card { padding: 18px 16px 8px; }
+  .tab { min-width: 40px; }
+  .range-ends span:first-child { max-width: 50%; }
+}
+@media (max-width: 400px) {
+  .offer { grid-template-columns: 40px minmax(0, 1fr) auto 44px; gap: 10px; }
+  .store-tile { width: 40px; height: 40px; }
+  .offer-price b { font-size: 14.5px; }
+  .bar-row { grid-template-columns: 70px minmax(0, 1fr) auto; }
+}
