@@ -1,17 +1,16 @@
 """Tests of the shared database setup."""
 
 # Step 1: Import the tools we need for the tests.
-# Decimal stores exact numbers like 0.10. pytest runs our tests.
-# SQLAlchemy lets us build small test tables and read and save rows.
+# pytest runs our tests. SQLAlchemy lets us build small test tables.
 # IntegrityError is the error the database gives when we break one of its rules.
-# Base, Money and engine come from app/database.py: they are what we want to test.
+# Base and engine come from app/database.py: they are what we want to test.
 from decimal import Decimal
 
 import pytest
 from sqlalchemy import Column, ForeignKey, Integer, MetaData, Table, insert, inspect, select
 from sqlalchemy.exc import IntegrityError
 
-from app.database import Base, Money, engine
+from app.database import Base, Money, SessionLocal, TimestampMixin, engine
 
 
 # Common base
@@ -92,3 +91,25 @@ def test_money_refuses_a_float():
 def test_money_refuses_fractions_of_a_cent():
     with pytest.raises(ValueError):
         Money().process_bind_param(Decimal("9.999"), engine.dialect)
+
+
+# Timestamps:
+# The test saves one note without giving it any dates,
+# then checks both dates were filled in automatically.
+
+
+class Note(TimestampMixin, Base):
+    """A table only for this test, to check the mixin adds both dates."""
+
+    __tablename__ = "timestamp_test_notes"
+    id = Column(Integer, primary_key=True)
+
+
+def test_timestamps_are_filled_when_a_row_is_saved():
+    Base.metadata.create_all(engine)
+    with SessionLocal() as session:
+        note = Note()
+        session.add(note)
+        session.commit()
+        assert note.created_at is not None
+        assert note.updated_at is not None

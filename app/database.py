@@ -8,8 +8,8 @@ Every module imports what it needs from here."""
 from datetime import datetime, timezone
 from decimal import Decimal
 
-from sqlalchemy import Numeric, create_engine, event
-from sqlalchemy.orm import DeclarativeBase, sessionmaker
+from sqlalchemy import DateTime, Numeric, create_engine, event
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 from sqlalchemy.types import TypeDecorator
 
 from app.config import DATABASE_URL
@@ -83,6 +83,17 @@ class Money(TypeDecorator):
 def utc_now():
     """Current date and time in UTC (all timestamps are stored in UTC)."""
     return datetime.now(timezone.utc)
+
+
+# The idea in simple words:
+# almost every table needs to know when a row was created and when it was last changed.
+class TimestampMixin:
+    """Adds created_at and updated_at (UTC) to a table: class Store(TimestampMixin, Base)."""
+
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, onupdate=utc_now
+    )
 
 
 # Step 8: Give each request its own session.
