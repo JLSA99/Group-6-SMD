@@ -1,0 +1,40 @@
+"""The frontend shell serves every page and its static files."""
+
+import pytest
+
+from app.frontend.router import PAGES
+
+
+@pytest.mark.parametrize("path", [*PAGES, "/product/1"])
+def test_page_is_served(client, path):
+    response = client.get(path)
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/html")
+    assert '<script type="module" src="/static/js/pages/' in response.text
+
+
+@pytest.mark.parametrize("page", [*PAGES.values(), "product"])
+def test_page_script_exists(client, page):
+    response = client.get(f"/static/js/pages/{page}.js")
+    assert response.status_code == 200
+
+
+@pytest.mark.parametrize("path", ["css/app.css", "js/api.js", "js/shell.js", "js/prices.js"])
+def test_shared_file_exists(client, path):
+    assert client.get(f"/static/{path}").status_code == 200
+
+
+# Slots: small pieces of one module inside another page, one file per owner.
+@pytest.mark.parametrize(
+    "slot", ["search-suggest.js", "alert-button.js", "list-button.js", "purchase-button.js"]
+)
+def test_slot_file_exists(client, slot):
+    assert client.get(f"/static/js/slots/{slot}").status_code == 200
+
+
+def test_unknown_product_id_is_404(client):
+    assert client.get("/product/0").status_code == 404
+
+
+def test_api_routes_still_win(client):
+    assert client.get("/health").json() == {"status": "ok"}

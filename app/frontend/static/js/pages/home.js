@@ -1,0 +1,169 @@
+// Home: the Savings Dashboard (README "Cross-module features"). Owner: Emile H. (#14).
+// Each block reads one endpoint of its owner's module. Blocks whose endpoint does not
+// exist yet say "not connected" with the owner's name, and work once it is merged.
+
+import { bigMoney, escapeHTML, getJSON, money } from "../api.js";
+import { OWNERS, currentUser, emptyState, errorState, fill, icon, mountShell, notConnected, skeleton } from "../shell.js";
+import { changeHTML, priceSummary, sparkline } from "../prices.js";
+import { productImage } from "../media.js";
+
+const main = mountShell("home");
+const user = currentUser();
+document.title = "Home · Shopping Detective";
+
+const tileSkeleton = (n = 4) =>
+  `<div class="pg-strip" aria-busy="true" aria-label="Loading">${'<div class="pg-sk-tile"><i class="pg-sk"></i><i class="pg-sk"></i><i class="pg-sk"></i></div>'.repeat(n)}</div>`;
+
+main.innerHTML = `
+  <div class="pg-intro"><h1 class="sr-only">Savings dashboard</h1><p class="pg-owner">Savings Dashboard · by ${OWNERS.emile}</p></div>
+  <section class="hero" aria-labelledby="saved-label">
+    <div>
+      <div class="hero-label" id="saved-label">Saved this month</div>
+      <div class="amount swap out" id="saved">&nbsp;</div>
+      <div id="budget"></div>
+    </div>
+    <div class="actions">
+      <a class="act pressable" href="/search?focus=1"><span>${icon("search")}</span>Search</a>
+      <a class="act pressable" href="/lists"><span>${icon("plus")}</span>New list</a>
+      <a class="act pressable" href="/purchases"><span>${icon("purchases")}</span>Add purchase</a>
+      <a class="act pressable" href="/alerts?new=1"><span>${icon("alerts")}</span>New alert</a>
+    </div>
+  </section>
+  <div class="grid-2">
+    <section class="card" aria-labelledby="h-trig"><div class="card-head"><h2 id="h-trig">Alerts today</h2><a class="link" href="/alerts">See all</a></div><div id="triggered">${skeleton()}</div></section>
+    <section class="card" aria-labelledby="h-basket"><div class="card-head"><h2 id="h-basket">Cheapest basket</h2><a class="link" href="/lists">Lists</a></div><div id="basket">${skeleton()}</div></section>
+  </div>
+  <section class="card follow" aria-labelledby="h-follow"><div class="card-head"><h2 id="h-follow">Followed prices</h2><a class="link" href="/alerts">Manage</a></div><div id="followed">${tileSkeleton()}</div></section>`;
+
+const $ = (id) => document.getElementById(id);
+const month = new Date().toISOString().slice(0, 7);
+
+// Numbers fade in when their data arrives (no count-up).
+function reveal(el, html) {
+  el.innerHTML = html;
+  requestAnimationFrame(() => el.classList.remove("out"));
+}
+const hint = (text) => `<p class="pg-hint">${escapeHTML(text)}</p>`;
+
+// Products are read once and shared by the blocks that show photos.
+let productsCache;
+const products = () => (productsCache ||= getJSON("/api/products"));
+
+// 1. Hero: saved this month + budget (purchases module, Tomas).
+//    Expected: GET /api/purchases/summary?user_id=&month=YYYY-MM
+//    -> { saved, spent, budget, currency }
+async function hero() {
+  if (!user) {
+    reveal($("saved"), "–");
+    $("budget").innerHTML = `<p class="pg-hero-sub">Follow prices, get alerts when they drop and see what you save each month.</p>
+      <a class="pg-hero-cta pressable" href="/account">Create a free account</a>`;
+    return;
+  }
+  const r = await getJSON(`/api/purchases/summary?user_id=${user.id}&month=${month}`);
+  if (r.state === "data") {
+    const { saved, spent, budget, currency } = r.data;
+    reveal($("saved"), bigMoney(saved, currency));
+    const share = budget > 0 ? Math.min(Number(spent) / Number(budget), 1) : 0;
+    $("budget").innerHTML = `<div class="budget swap out">
+      <div class="budget-row"><span>Budget</span><span><b>${money(spent, currency)}</b> of ${money(budget, currency)} spent</span></div>
+      <div class="bar" role="progressbar" aria-label="Budget spent" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(share * 100)}"><i style="transform:scaleX(${share})"></i></div></div>`;
+    requestAnimationFrame(() => $("budget").firstElementChild.classList.remove("out"));
+  } else {
+    reveal($("saved"), "–");
+    $("budget").innerHTML = `<div class="hero-note">${r.state === "off" ? `Purchases and budget not connected yet · ${OWNERS.tomas}` : escapeHTML(r.message || "No purchases this month.")}</div>`;
+  }
+}
+
+// 2. Alerts the current best price triggers (users module, Blas).
+//    Expected: GET /api/users/alerts/triggered?user_id=
+//    -> [{ alert_id, product_id, product_name, target_price, current_price, store, currency }]
+async function triggered() {
+  const box = $("triggered");
+  if (!user) return (box.innerHTML = hint("Products that reach your target price show up here."));
+  const [r, prods] = await Promise.all([getJSON(`/api/users/alerts/triggered?user_id=${user.id}`), products()]);
+  const byId = new Map((prods.data || []).map((p) => [p.id, p]));
+  fill(box, r, {
+    what: "Triggered alerts",
+    owner: OWNERS.blas,
+    empty: emptyState("No alert reached its target today."),
+    render: (rows) => {
+      box.innerHTML = rows
+        .slice(0, 3)
+        .map(
+          (a) => `<a class="pg-row fade-in" href="/product/${a.product_id}">${productImage(a.product_name, byId.get(a.product_id)?.image_url, "sm")}
+            <div class="pg-row-main"><div class="t">${escapeHTML(a.product_name)}</div><div class="s">Target ${money(a.target_price, a.currency)} · ${escapeHTML(a.store)}</div></div>
+            <div class="pg-row-end down">${money(a.current_price, a.currency)}<div class="s">below target</div></div></a>`,
+        )
+        .join("");
+    },
+  });
+}
+
+// 3. Cheapest way to buy my lists (baskets module, Susana).
+//    Expected: GET /api/baskets/cheapest?user_id=
+//    -> [{ list_id, list_name, items, one_store: { store, total }, split: { stores: [..], total, shipping } }]
+async function basket() {
+  const box = $("basket");
+  if (!user) return (box.innerHTML = hint("The cheapest way to buy each of your lists shows up here."));
+  const r = await getJSON(`/api/baskets/cheapest?user_id=${user.id}`);
+  fill(box, r, {
+    what: "Cheapest basket",
+    owner: OWNERS.susana,
+    empty: emptyState("No lists yet.", '<a class="btn" href="/lists">New list</a>'),
+    render: (rows) => {
+      box.innerHTML = rows
+        .slice(0, 2)
+        .map((b) => {
+          const saves = Number(b.one_store.total) - Number(b.split.total);
+          const splitWins = saves > 0;
+          return `<a class="pg-row fade-in" href="/lists"><div class="ico" aria-hidden="true">${icon(splitWins ? "split" : "stores")}</div>
+            <div class="pg-row-main"><div class="t">${escapeHTML(b.list_name)}</div>
+            <div class="s">${splitWins ? `Split: ${b.split.stores.map(escapeHTML).join(" + ")}` : `All at ${escapeHTML(b.one_store.store)}`}, incl. shipping</div></div>
+            <div class="pg-row-end ${splitWins ? "down" : ""}">${money(splitWins ? b.split.total : b.one_store.total)}${splitWins ? `<div class="s">saves ${money(saves)}</div>` : ""}</div></a>`;
+        })
+        .join("");
+    },
+  });
+}
+
+// 4. Price trend of the products I follow (prices + products).
+//    "Followed" = products with one of my price alerts (GET /api/users/alerts?user_id=).
+async function followed() {
+  const box = $("followed");
+  if (!user) return (box.innerHTML = hint("Set a price alert on a product and its price trend appears here."));
+  const [alerts, prods, stores] = await Promise.all([
+    getJSON(`/api/users/alerts?user_id=${user.id}`),
+    products(),
+    getJSON("/api/stores"),
+  ]);
+  if (alerts.state === "off") return (box.innerHTML = notConnected("Price alerts", OWNERS.blas));
+  if (alerts.state === "error") return (box.innerHTML = errorState(alerts.message));
+  if (alerts.state === "empty")
+    return (box.innerHTML = emptyState("You don't follow any product yet.", '<a class="btn" href="/alerts?new=1">New alert</a>'));
+  // Without the products module the tiles still show, named "Product <id>".
+
+  const names = new Map((prods.data || []).map((p) => [p.id, p]));
+  const storeNames = new Map((stores.data || []).map((st) => [st.id, st.name]));
+  const ids = [...new Set(alerts.data.map((a) => a.product_id))].slice(0, 6);
+  const rows = await Promise.all(ids.map(async (id) => ({ id, product: names.get(id), r: await priceSummary(id) })));
+  if (rows.every((x) => x.r.state === "off")) return (box.innerHTML = notConnected("Prices", OWNERS.emile));
+
+  box.innerHTML = `<div class="pg-strip">${rows
+    .map(({ id, product, r }) => {
+      const name = product?.name || `Product ${id}`;
+      const s = r.state === "data" ? r.data : null;
+      return `<a class="pg-tile fade-in" href="/product/${id}">${productImage(name, product?.image_url, "lg")}
+        <div class="pg-tile-body">
+          <div class="pg-tile-name">${escapeHTML(name)}</div>
+          <div class="pg-tile-store">${s?.lowest ? `Lowest at ${escapeHTML(storeNames.get(s.lowest.store_id) || "a store")}` : "No prices yet"}</div>
+          <div class="pg-tile-price"><b>${s?.lowest ? money(s.lowest.price, s.currency) : "–"}</b><span>${s ? changeHTML(s.change_30d_pct) : ""}</span></div>
+          ${s ? sparkline(s.history) : ""}
+        </div></a>`;
+    })
+    .join("")}</div>`;
+}
+
+hero();
+triggered();
+basket();
+followed();
