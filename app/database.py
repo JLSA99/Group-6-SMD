@@ -1,4 +1,5 @@
-"""Shared database setup: the connection of every table and the sessions.Every module imports what it needs from here."""
+"""Shared database setup: the connection of every table and the sessions.
+Every module imports what it needs from here."""
 
 # Step 1: Import the tools we need and the database address.
 # First we bring in datetime and timezone, which we use later to get the current time.
@@ -29,7 +30,8 @@ if DATABASE_URL.startswith("sqlite"):
 # we get a new session (a conversation with the database).
 # With autocommit=False, changes are only saved when we call db.commit(),
 # and with autoflush=False they are not sent to the database too early.
-engine = create_engine(DATABASE_URL, connect_args=connect_args)
+# pool_pre_ping checks each connection is still alive before using it, and replaces it if not.
+engine = create_engine(DATABASE_URL, connect_args=connect_args, pool_pre_ping=True)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 
 
