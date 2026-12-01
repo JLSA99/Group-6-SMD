@@ -1,3 +1,6 @@
+from datetime import datetime, timedelta, timezone
+
+from app.users.schemas import as_utc
 from app.users.service import check_password, hash_password
 
 NEW_USER = {"email": "Ana@Example.com", "name": "Ana", "password": "secret123"}
@@ -19,6 +22,16 @@ def test_password_hash_is_not_the_password():
     assert not check_password("wrong-password", stored)
 
 
+# ---------- Timestamps ----------
+
+
+def test_timestamps_are_always_utc():
+    noon_utc = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
+    madrid = timezone(timedelta(hours=1))
+    assert as_utc(datetime(2026, 11, 30, 12, 0)) == noon_utc
+    assert as_utc(datetime(2026, 11, 30, 13, 0, tzinfo=madrid)) == noon_utc
+
+
 # ---------- Users ----------
 
 
@@ -27,6 +40,7 @@ def test_create_user_never_returns_the_password(client):
     assert user["email"] == "ana@example.com"
     assert "password" not in user
     assert "password_hash" not in user
+    assert user["created_at"].endswith("Z")
 
 
 def test_email_must_be_unique(client):
@@ -60,6 +74,7 @@ def test_create_alert_returns_money_as_string(client):
     assert body["target_price"] == "999.00"
     assert body["currency"] == "EUR"
     assert body["is_active"] is True
+    assert body["created_at"].endswith("Z")
 
 
 def test_alert_needs_an_existing_user(client):
