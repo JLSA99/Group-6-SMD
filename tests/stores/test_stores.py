@@ -68,3 +68,69 @@ def test_shipping_cost_cannot_be_negative_or_have_three_decimals():
         StoreCreate(name="Lidl", website="https://www.lidl.es", shipping_cost="-1")
     with pytest.raises(ValidationError):
         StoreCreate(name="Lidl", website="https://www.lidl.es", shipping_cost="1.999")
+
+
+# ---------- API: /api/stores ----------
+
+NEW_STORE = {
+    "name": "Carrefour",
+    "website": "https://www.carrefour.es",
+    "shipping_cost": "5.99",
+    "free_shipping_threshold": "50.00",
+}
+
+
+def create_store(client, **changes):
+    response = client.post("/api/stores", json={**NEW_STORE, **changes})
+    assert response.status_code == 201
+    return response.json()
+
+
+def test_create_store_returns_it_with_money_as_text(client):
+    store = create_store(client)
+    assert store["id"] == 1
+    assert store["name"] == "Carrefour"
+    assert store["shipping_cost"] == "5.99"
+    assert store["country"] == "ES"
+
+
+def test_two_stores_cannot_have_the_same_name(client):
+    create_store(client)
+    response = client.post("/api/stores", json=NEW_STORE)
+    assert response.status_code == 409
+
+
+def test_list_stores_is_sorted_by_name(client):
+    create_store(client, name="Lidl")
+    create_store(client, name="Carrefour")
+    names = [store["name"] for store in client.get("/api/stores").json()]
+    assert names == ["Carrefour", "Lidl"]
+
+
+def test_read_one_store_and_missing_store(client):
+    create_store(client)
+    assert client.get("/api/stores/1").json()["website"] == "https://www.carrefour.es"
+    assert client.get("/api/stores/99").status_code == 404
+
+
+def test_update_changes_only_what_was_sent(client):
+    create_store(client)
+    response = client.patch("/api/stores/1", json={"shipping_cost": "3.50"})
+    assert response.status_code == 200
+    store = response.json()
+    assert store["shipping_cost"] == "3.50"
+    assert store["name"] == "Carrefour"
+
+
+def test_update_cannot_take_the_name_of_another_store(client):
+    create_store(client, name="Lidl")
+    create_store(client, name="Carrefour")
+    response = client.patch("/api/stores/2", json={"name": "Lidl"})
+    assert response.status_code == 409
+
+
+def test_delete_store(client):
+    create_store(client)
+    assert client.delete("/api/stores/1").status_code == 204
+    assert client.get("/api/stores/1").status_code == 404
+    assert client.delete("/api/stores/1").status_code == 404
