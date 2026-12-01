@@ -24,6 +24,15 @@ def test_shared_file_exists(client, path):
     assert client.get(f"/static/{path}").status_code == 200
 
 
+# The font is served by the app itself: no page loads anything from Google Fonts.
+@pytest.mark.parametrize(
+    "font", ["inter-latin-wght-normal.woff2", "inter-latin-ext-wght-normal.woff2"]
+)
+def test_font_is_self_hosted(client, font):
+    assert client.get(f"/static/fonts/{font}").status_code == 200
+    assert "fonts.googleapis.com" not in client.get("/").text
+
+
 # Slots: small pieces of one module inside another page, one file per owner.
 @pytest.mark.parametrize(
     "slot", ["search-suggest.js", "alert-button.js", "list-button.js", "purchase-button.js"]
