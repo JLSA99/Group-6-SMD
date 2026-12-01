@@ -69,6 +69,8 @@ class Money(TypeDecorator):
         amount = Decimal(value)
         if amount != amount.quantize(Decimal("0.01")):
             raise ValueError(f"Money has at most 2 decimals, got {value}")
+        if amount < 0:
+            raise ValueError(f"Money cannot be negative, got {value}")
         return amount
 
     def process_result_value(self, value, dialect):
