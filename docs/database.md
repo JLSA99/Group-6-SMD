@@ -55,13 +55,39 @@ existing ones: in development, delete `shopping_detective.db` after changing a t
 | is_active | boolean | yes | default `true` |
 | created_at | timestamptz | yes | UTC |
 
-Rules: a user's email is unique (409 if repeated); an alert needs an existing user (404).
+Rules:
+
+- A user's email is unique (409 if repeated, also when changing it).
+- An alert needs an existing user (404). Deleting a user also deletes their alerts.
+- To follow another product, create a new alert: an alert's `product_id` does not change.
+- An alert is **triggered** when the current lowest price of its product (from `prices`) is
+  at or below its target, in the same currency. Paused alerts (`is_active` false) are skipped.
 
 ### Endpoints
 
 | Method | Route | What it does |
 |---|---|---|
-| POST | `/api/users` | sign up a user (email, name, password) |
+| POST | `/api/users` | sign up a user (email, name, password) → 201, 409 if the email exists |
 | GET | `/api/users` | list users |
+| POST | `/api/users/login` | log in with email and password → the user, 401 if either is wrong |
+| GET | `/api/users/{id}` | one user, 404 if unknown |
+| PATCH | `/api/users/{id}` | change name, email or password (only the fields sent) |
+| DELETE | `/api/users/{id}` | delete a user and their alerts → 204 |
 | POST | `/api/users/alerts` | create a price alert |
 | GET | `/api/users/alerts?user_id=` | list price alerts, optionally of one user |
+| GET | `/api/users/alerts/{id}` | one price alert, 404 if unknown |
+| PATCH | `/api/users/alerts/{id}` | change `target_price`, `currency` or `is_active` (pause / resume) |
+| DELETE | `/api/users/alerts/{id}` | delete a price alert → 204 |
+| GET | `/api/users/alerts/status?user_id=` | every active alert with the current lowest price, its store and `difference` (current − target) |
+| GET | `/api/users/alerts/triggered?user_id=` | only the alerts whose target is reached |
+
+The user is never returned with the password. `status` and `triggered` give 404 for an
+unknown user and 503 if `prices` cannot be reached; `current_price` is `null` while a
+product has no prices yet.
+
+### How `users` talks to other modules
+
+`users` asks `prices` for the current lowest price through its API,
+`GET /api/prices/offers/lowest?product_id=` (`app/users/prices_client.py`), never through
+its table. The address is the `API_BASE_URL` setting (default `http://127.0.0.1:8000`, the
+app itself), so it works locally and in Docker without changes.
