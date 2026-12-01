@@ -48,6 +48,8 @@ const hint = (text) => `<p class="pg-hint">${escapeHTML(text)}</p>`;
 // Products are read once and shared by the blocks that show photos.
 let productsCache;
 const products = () => (productsCache ||= getJSON("/api/products"));
+let storesCache;
+const storeList = () => (storesCache ||= getJSON("/api/stores"));
 
 // 1. Hero: saved this month + budget (purchases module, Tomas).
 //    Expected: GET /api/purchases/summary?user_id=&month=YYYY-MM
@@ -75,13 +77,21 @@ async function hero() {
 }
 
 // 2. Alerts the current best price triggers (users module, Blas).
-//    Expected: GET /api/users/alerts/triggered?user_id=
-//    -> [{ alert_id, product_id, product_name, target_price, current_price, store, currency }]
+//    GET /api/users/alerts/triggered?user_id= (#28)
+//    -> [{ alert_id, user_id, product_id, target_price, currency, current_price, store_id,
+//          observed_at, difference, triggered }]
+//    Names come from products and stores, like followed() does; until those modules are
+//    merged it shows "Product <id>" and "a store".
 async function triggered() {
   const box = $("triggered");
   if (!user) return (box.innerHTML = hint("Products that reach your target price show up here."));
-  const [r, prods] = await Promise.all([getJSON(`/api/users/alerts/triggered?user_id=${user.id}`), products()]);
+  const [r, prods, stores] = await Promise.all([
+    getJSON(`/api/users/alerts/triggered?user_id=${user.id}`),
+    products(),
+    storeList(),
+  ]);
   const byId = new Map((prods.data || []).map((p) => [p.id, p]));
+  const storeNames = new Map((stores.data || []).map((st) => [st.id, st.name]));
   fill(box, r, {
     what: "Triggered alerts",
     owner: OWNERS.blas,
@@ -89,11 +99,14 @@ async function triggered() {
     render: (rows) => {
       box.innerHTML = rows
         .slice(0, 3)
-        .map(
-          (a) => `<a class="pg-row fade-in" href="/product/${a.product_id}">${productImage(a.product_name, byId.get(a.product_id)?.image_url, "sm")}
-            <div class="pg-row-main"><div class="t">${escapeHTML(a.product_name)}</div><div class="s">Target ${money(a.target_price, a.currency)} · ${escapeHTML(a.store)}</div></div>
-            <div class="pg-row-end down">${money(a.current_price, a.currency)}<div class="s">below target</div></div></a>`,
-        )
+        .map((a) => {
+          const product = byId.get(a.product_id);
+          const name = product?.name || `Product ${a.product_id}`;
+          const store = storeNames.get(a.store_id) || "a store";
+          return `<a class="pg-row fade-in" href="/product/${a.product_id}">${productImage(name, product?.image_url, "sm")}
+            <div class="pg-row-main"><div class="t">${escapeHTML(name)}</div><div class="s">Target ${money(a.target_price, a.currency)} · ${escapeHTML(store)}</div></div>
+            <div class="pg-row-end down">${money(a.current_price, a.currency)}<div class="s">below target</div></div></a>`;
+        })
         .join("");
     },
   });
@@ -134,7 +147,7 @@ async function followed() {
   const [alerts, prods, stores] = await Promise.all([
     getJSON(`/api/users/alerts?user_id=${user.id}`),
     products(),
-    getJSON("/api/stores"),
+    storeList(),
   ]);
   if (alerts.state === "off") return (box.innerHTML = notConnected("Price alerts", OWNERS.blas));
   if (alerts.state === "error") return (box.innerHTML = errorState(alerts.message));
