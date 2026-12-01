@@ -1,7 +1,7 @@
 // The frontend shell: sidebar, top bar with search, account button, sheets and block states.
 // Every page calls mountShell("<page>") first, then fills <main id="content">.
 
-import { escapeHTML } from "./api.js";
+import { escapeHTML, getJSON } from "./api.js";
 
 export const icons = {
   home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
@@ -98,6 +98,38 @@ export function setUser(user) {
   if (user) localStorage.setItem(USER_KEY, JSON.stringify({ id: user.id, name: user.name, email: user.email }));
   else localStorage.removeItem(USER_KEY);
 }
+
+// The name in the menu must belong to whoever uses this browser, so on every page:
+// - the saved user is checked against the API: a user that no longer exists (other
+//   database, deleted) is signed out, and a changed name is updated;
+// - signing in or out in another tab reloads this one, so no page shows someone else's data.
+function paintUser(user) {
+  const label = document.querySelector(".nav-foot span");
+  if (label) label.textContent = user ? user.name : "Sign up";
+  document.querySelector(".acct-mini")?.setAttribute("aria-label", user ? `Account: ${user.name}` : "Sign up");
+}
+async function checkUser() {
+  const user = currentUser();
+  if (!user) return;
+  // GET /api/users/{id} once the users module has it (Blas G.); until then the list.
+  let fresh;
+  const one = await getJSON(`/api/users/${encodeURIComponent(user.id)}`);
+  if (one.state === "data") fresh = one.data;
+  else if (one.state === "error" && one.status === 404) fresh = null;
+  else {
+    const all = await getJSON("/api/users");
+    if (all.state === "off" || all.state === "error") return; // can't check now: keep it
+    fresh = (all.data || []).find((u) => u.id === user.id) || null;
+  }
+  if (!fresh || fresh.email !== user.email) {
+    setUser(null);
+    location.reload(); // every block was drawn for a user that isn't there
+  } else if (fresh.name !== user.name) {
+    setUser(fresh);
+    paintUser(fresh);
+  }
+}
+
 export function initials(text) {
   // "Emile Holemans" -> "EH", "iPhone 17 128 GB" -> "IP", "PlayStation 5 Slim" -> "PL".
   const all = String(text || "").trim().split(/\s+/).filter(Boolean);
@@ -254,6 +286,10 @@ export function mountShell(page) {
       e.preventDefault();
       input.focus();
     }
+  });
+  checkUser();
+  addEventListener("storage", (e) => {
+    if (e.key === USER_KEY || e.key === null) location.reload();
   });
   return document.getElementById("content");
 }
