@@ -25,6 +25,13 @@ def list_stores(db: Session = Depends(get_db)):
     return service.list_stores(db)
 
 
+@router.get("/competitiveness", response_model=list[schemas.StoreCompetitiveness])
+def competitiveness(db: Session = Depends(get_db)):
+    # This route must come before "/{store_id}", or FastAPI would try to read
+    # the word "competitiveness" as a store id.
+    return service.competitiveness(db)
+
+
 @router.get("/{store_id}", response_model=schemas.StoreOut)
 def read_store(store_id: int, db: Session = Depends(get_db)):
     store = service.get_store(db, store_id)

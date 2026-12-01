@@ -57,3 +57,14 @@ class StoreOut(BaseModel):
     country: str
     shipping_cost: Decimal
     free_shipping_threshold: Decimal | None
+
+
+class StoreCompetitiveness(BaseModel):
+    """How often a store has the best price, out of the products it sells."""
+
+    store_id: int
+    name: str
+    products_compared: int
+    best_price_count: int
+    # Percentage with one decimal, for example "66.7".
+    share_percent: Decimal
