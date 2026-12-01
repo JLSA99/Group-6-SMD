@@ -11,6 +11,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from app.baskets import router as baskets_router
 from app.database import Base, engine
 from app.prices import router as prices_router
 from app.products import router as products_router
@@ -33,6 +34,7 @@ app.include_router(users_router.router)
 app.include_router(stores_router.router)
 app.include_router(products_router.router)
 app.include_router(prices_router.router)
+app.include_router(baskets_router.router)
 
 
 @app.get("/health")
