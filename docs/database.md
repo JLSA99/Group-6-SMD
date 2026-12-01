@@ -3,8 +3,21 @@
 The shared database setup belongs to the **Database** shared job (Sara F.).
 Each module owner documents their own tables here.
 
-> **Status: draft.** Tables are created at startup with `create_all` until the Database
-> shared job decides on migrations.
+## Shared setup (Sara F.)
+Everything shared is in `app/database.py`. Each module imports what it needs from there.
+
+| Name | What it does | How to use it |
+|---|---|---|
+| `Base` | the parent class of every table | `class Store(Base):` |
+| `Money` | a money column: Decimal with 2 decimals, refuses floats | `price = Column(Money, nullable=False)` |
+| `TimestampMixin` | adds `created_at` and `updated_at` in UTC | `class Store(TimestampMixin, Base):` |
+| `utc_now()` | the current time in UTC | `default=utc_now` |
+| `get_db()` | one database session per API request | `db: Session = Depends(get_db)` |
+
+Foreign keys are switched on in SQLite too, so it follows the same rules as PostgreSQL.
+
+Tables are created at startup with `create_all`. It creates new tables but does not change
+existing ones: in development, delete `shopping_detective.db` after changing a table.
 
 ## Common rules (data consistency)
 
