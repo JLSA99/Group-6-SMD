@@ -1,8 +1,6 @@
 """Module prices: price offers and history. Owner: Emile H.
 
-Starting point moved from the earlier feature/api-skeleton branch (Blas G.) so the work
-is not lost. The owner continues from here. Still to do by the owner (see issue #13):
-- service.py with the current lowest price and the 30-day min / max / average and % change
-- check product and store through their API, not their tables
-- tests in tests/prices and the frontend page
+Every reading of a product's price in a store is saved as a new PriceOffer row,
+so the table keeps the full price history. Products and stores are referenced by
+plain ids and checked through their own API, never their tables.
 """
