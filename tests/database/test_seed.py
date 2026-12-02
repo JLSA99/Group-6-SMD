@@ -1,5 +1,7 @@
 # Step 1: Import what we need. SessionLocal opens a conversation with the database,
 # and seed is the function that adds the sample data.
+from datetime import datetime, timezone
+
 from app.database import SessionLocal
 from app.seed import seed
 
@@ -19,6 +21,13 @@ def test_seed_fills_an_empty_database(client):
         assert row["products_compared"] > 0
     # The iPhone 17 (product 1) is sold in 4 stores, with 13 prices each (12 old and today).
     assert len(client.get("/api/prices/offers", params={"product_id": 1}).json()) == 52
+    # The demo user has 4 purchases (3 this month, 1 last month) and this month's budget.
+    assert len(client.get("/api/purchases", params={"user_id": 1}).json()) == 4
+    month = datetime.now(timezone.utc).strftime("%Y-%m")
+    this_month = client.get("/api/purchases", params={"user_id": 1, "month": month}).json()
+    assert len(this_month) == 3
+    budgets = client.get("/api/purchases/budgets", params={"user_id": 1, "month": month}).json()
+    assert budgets[0]["amount"] == "1000.00"
 
 
 # Step 3: Check that running the seed a second time adds nothing.

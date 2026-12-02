@@ -44,6 +44,8 @@ function errorText(json) {
 
 export const getJSON = (path) => request("GET", path);
 export const postJSON = (path, body) => request("POST", path, body);
+export const patchJSON = (path, body) => request("PATCH", path, body);
+export const deleteJSON = (path) => request("DELETE", path);
 
 // Amounts arrive as strings ("999.00"), as the README says. Format them for people.
 // One formatter per currency, reused (building one is slow and money() runs per row).

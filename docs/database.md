@@ -171,6 +171,76 @@ offer on eBay Spain for each barcode. It needs two free keys from
 `EBAY_CLIENT_SECRET` in `.env` (see `.env.example`). The keys are never in the code. The tests
 use a fake eBay, so they never need the internet or real keys.
 
+## Module `purchases` (Tomas M.)
+
+### purchases
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| id | integer | yes | primary key |
+| user_id | integer | yes | id of a user in the `users` module (no foreign key) |
+| product_id | integer | yes | id of a product in the `products` module (no foreign key) |
+| store_id | integer | yes | id of a store in the `stores` module (no foreign key) |
+| price_paid | NUMERIC(12, 2) | yes | what the user paid; > 0 |
+| currency | text (3) | yes | `EUR` (the only currency for now) |
+| purchased_at | timestamptz | yes | UTC; the time of the request if not sent |
+| created_at | timestamptz | yes | UTC |
+| updated_at | timestamptz | yes | UTC |
+
+### budgets
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| id | integer | yes | primary key |
+| user_id | integer | yes | id of a user in the `users` module (no foreign key) |
+| month | text (7) | yes | `YYYY-MM`, for example `2026-12` |
+| amount | NUMERIC(12, 2) | yes | the money the user wants to spend in that month; > 0 |
+| currency | text (3) | yes | `EUR` |
+| created_at | timestamptz | yes | UTC |
+| updated_at | timestamptz | yes | UTC |
+
+Rules:
+
+- A user has **one budget per month**: `user_id` and `month` are unique (409 if repeated).
+- Every route needs a `user_id` and only finds records of that user. A purchase or budget of
+  another user is a 404, as if it did not exist.
+- The month is validated (`2026-12` yes, `2026-13` or `12/2026` no, 422).
+- A purchase belongs to the month of its `purchased_at` (UTC).
+- The user, product and store are not checked: they are plain ids of other modules.
+
+### Endpoints
+
+| Method | Route | What it does |
+|---|---|---|
+| POST | `/api/purchases` | record a purchase → 201 |
+| GET | `/api/purchases?user_id=&month=` | the user's purchases, newest first; `month` (`YYYY-MM`) is optional |
+| GET | `/api/purchases/{id}?user_id=` | one purchase, 404 if unknown or not the user's |
+| PATCH | `/api/purchases/{id}?user_id=` | change `product_id`, `store_id`, `price_paid` or `purchased_at` |
+| DELETE | `/api/purchases/{id}?user_id=` | delete a purchase → 204 |
+| POST | `/api/purchases/budgets` | set the budget of a month → 201, 409 if it already has one |
+| GET | `/api/purchases/budgets?user_id=&month=` | the user's budgets, newest month first; `month` is optional |
+| GET | `/api/purchases/budgets/{id}?user_id=` | one budget, 404 if unknown or not the user's |
+| PATCH | `/api/purchases/budgets/{id}?user_id=` | change the `amount` |
+| DELETE | `/api/purchases/budgets/{id}?user_id=` | delete a budget → 204 |
+| GET | `/api/purchases/summary?user_id=&month=` | `saved`, `spent`, `budget`, `currency` and `prices_available` of a month |
+
+### Summary of a month
+
+- `spent` is the sum of `price_paid` of the purchases of the month.
+- `saved` is the sum, over the purchases of the month, of
+  *average market price of the last 30 days − price paid*. Paying more than the average makes
+  a purchase count as a negative saving. A product without prices adds 0.
+- `budget` is the budget of that month, `0.00` if there is none.
+- If `prices` cannot be reached, the answer is still 200 with `spent` and `budget`, but
+  `saved` is `0.00` and `prices_available` is `false`.
+
+### How `purchases` talks to other modules
+
+`purchases` asks `prices` for the average market price through its API,
+`GET /api/prices/offers/stats?product_id=&days=30` (field `average`,
+`app/purchases/prices_client.py`), never through its table. It asks once per product. The
+address is the `API_BASE_URL` setting, as in `users`.
+
 ## Sample data (Sara F.)
 
 To try the app with data, run this once on an empty database:
@@ -184,5 +254,7 @@ products with their barcodes, their prices, a demo user (`demo@shoppingdetective
 `demo12345`) a shopping list and two price alerts (one reached, one waiting). Today's prices come from the stores connector (a real snapshot);
 the older prices (one a week for about 3 months, with a Black Friday drop) are an example history so the charts move. The shipping
 costs of the stores are examples too. Each module's data is added with that module's own service
-functions. If the database already has stores, it adds nothing. To start again, delete
+functions. The demo user also has 4 purchases (3 this month, 1 last month, each at the
+cheapest store's price) and a budget of 1000.00 for this month, so the purchases page and
+"Saved this month" show real numbers. If the database already has stores, it adds nothing. To start again, delete
 `shopping_detective.db`.
