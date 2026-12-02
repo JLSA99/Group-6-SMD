@@ -50,7 +50,7 @@ existing ones: in development, delete `shopping_detective.db` after changing a t
 | id | integer | yes | primary key |
 | user_id | integer | yes | references `users.id` |
 | product_id | integer | yes | id of a product in the `products` module (no foreign key) |
-| target_price | NUMERIC(12, 2) | yes | the alert triggers when the best price is at or below it; > 0 |
+| target_price | NUMERIC(12, 2) | yes | shared `Money` type; the alert triggers when the best price is at or below it; > 0 |
 | currency | text (3) | yes | default `EUR` |
 | is_active | boolean | yes | default `true` |
 | created_at | timestamptz | yes | UTC |
