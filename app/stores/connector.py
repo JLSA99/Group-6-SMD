@@ -105,7 +105,12 @@ def read_ebay_prices(eans: list[str]):
             f"{EBAY_SEARCH_URL}?{query}",
             headers={"Authorization": f"Bearer {token}", "X-EBAY-C-MARKETPLACE-ID": "EBAY_ES"},
         )
-        answer = read_json(request)
+        # If the search of one barcode fails, we skip that product and go on with the
+        # others, so one bad answer does not lose all the prices.
+        try:
+            answer = read_json(request)
+        except LivePricesUnavailable:
+            continue
         for item in answer.get("itemSummaries", []):
             price = item.get("price", {})
             if price.get("currency") == "EUR":

@@ -13,6 +13,7 @@ router = APIRouter(prefix="/api/stores", tags=["stores"])
 
 NOT_FOUND = "Store not found"
 NAME_TAKEN = "A store with this name already exists"
+HAS_PRICES = "This store still has prices, so it cannot be deleted"
 
 
 @router.post("", response_model=schemas.StoreOut, status_code=201)
@@ -39,6 +40,10 @@ def competitiveness(db: Session = Depends(get_db)):
 def basket_cost(data: schemas.BasketIn, db: Session = Depends(get_db)):
     # POST because the client sends a whole basket (a list of products) in the body.
     # Like "/competitiveness", it comes before "/{store_id}".
+    # A product that does not exist gives 404, instead of being "missing" in every store.
+    unknown = service.unknown_products(db, data.items)
+    if unknown:
+        raise HTTPException(status_code=404, detail=f"Product not found: {unknown}")
     return service.basket_cost(db, data.items)
 
 
@@ -68,6 +73,9 @@ def delete_store(store_id: int, db: Session = Depends(get_db)):
     store = service.get_store(db, store_id)
     if store is None:
         raise HTTPException(status_code=404, detail=NOT_FOUND)
+    # A store with prices is not deleted, so no price points to a store that is gone.
+    if service.has_prices(db, store):
+        raise HTTPException(status_code=409, detail=HAS_PRICES)
     service.delete_store(db, store)
 
 
