@@ -136,6 +136,8 @@ def competitiveness(db: Session):
 # 3. For each price, if we know the product, we save it through the prices module
 #    (as a new reading, so the price history grows). If we don't know the product,
 #    we skip it and write down its barcode.
+# 4. If the price is the same as the store's last saved price for that product,
+#    we don't save it again, so clicking twice does not repeat points in the history.
 def fetch_prices(db: Session, store: models.Store, source: str = "sample"):
     """Read the store's prices with the connector and save them as new price readings."""
     product_ids = {
@@ -148,12 +150,19 @@ def fetch_prices(db: Session, store: models.Store, source: str = "sample"):
     else:
         rows = connector.read_sample_prices(store.name)
 
+    # The last saved price of each product in this store (oldest first, so the newest wins).
+    last_price = {}
+    for old in prices_service.list_offers(db, store_id=store.id):
+        last_price[old.product_id] = old.price
+
     saved = 0
     skipped = []
     for row in rows:
         product_id = product_ids.get(row["ean"])
         if product_id is None:
             skipped.append(row["ean"])
+            continue
+        if last_price.get(product_id) == Decimal(row["price"]):
             continue
         offer = PriceOfferCreate(
             product_id=product_id, store_id=store.id, price=row["price"], url=row.get("url")

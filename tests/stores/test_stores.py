@@ -281,6 +281,18 @@ def test_fetch_prices_saves_known_products(client, monkeypatch):
     assert offers[0]["store_id"] == 1
 
 
+# Step 21b: Check that bringing in the same prices again saves nothing new,
+# so the price history has no repeated points.
+def test_fetch_prices_twice_does_not_repeat(client, monkeypatch):
+    fake_rows = [{"ean": "1111111111111", "price": "10.00"}]
+    monkeypatch.setattr(connector, "read_sample_prices", lambda store_name: fake_rows)
+    create_store(client, name="Amazon")
+    client.post("/api/products", json={"name": "Phone", "ean": "1111111111111"})
+
+    assert client.post("/api/stores/1/fetch-prices").json()["prices_saved"] == 1
+    assert client.post("/api/stores/1/fetch-prices").json()["prices_saved"] == 0
+
+
 # Step 22: Check that bringing in prices for a store that does not exist gives 404.
 def test_fetch_prices_of_missing_store(client):
     response = client.post("/api/stores/99/fetch-prices")
@@ -344,6 +356,20 @@ def test_fetch_prices_from_ebay(client, monkeypatch):
     monkeypatch.setattr(config, "EBAY_CLIENT_ID", "")
     no_keys = client.post("/api/stores/1/fetch-prices", params={"source": "ebay"})
     assert no_keys.status_code == 503
+
+
+# Step 27a: Check that if the search of one barcode fails, we still get the others.
+def test_ebay_skips_a_failed_search(monkeypatch):
+    use_fake_ebay(monkeypatch)
+
+    def one_search_fails(request, timeout):
+        if "gtin=2222222222222" in request.full_url:
+            raise TimeoutError("eBay took too long")
+        return fake_ebay(request, timeout)
+
+    monkeypatch.setattr(connector, "urlopen", one_search_fails)
+    rows = connector.read_ebay_prices(["2222222222222", "0195950643701"])
+    assert [row["ean"] for row in rows] == ["0195950643701"]
 
 
 # Calculated result: total cost of a basket in each store
