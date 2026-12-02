@@ -91,3 +91,14 @@ product has no prices yet.
 `GET /api/prices/offers/lowest?product_id=` (`app/users/prices_client.py`), never through
 its table. The address is the `API_BASE_URL` setting (default `http://127.0.0.1:8000`, the
 app itself), so it works locally and in Docker without changes.
+
+### Pages
+
+| Page | File | What it does |
+|---|---|---|
+| `/account` | `pages/account.js` | sign up, log in (back to `?next=`), change name, email and password, day / night, sign out, delete the account |
+| `/alerts` | `pages/alerts.js` | my alerts with the lowest price and how far each is from its target; filter, new alert (`?new=1`), change, pause, delete |
+| product page | `slots/alert-button.js` | "Set alert": set or change the alert for that product, with quick targets from the current price |
+
+The signed-in user is kept in the browser with `setUser()` from `shell.js`, as the other
+pages expect.
