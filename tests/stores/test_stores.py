@@ -3,12 +3,17 @@
 # ValidationError is the error we get when data breaks one of our rules.
 # SessionLocal opens a conversation with the database.
 # Store is the stores table, and StoreCreate is the form of a new store the API accepts.
+import io
+import json
 from decimal import Decimal
 
 import pytest
 from pydantic import ValidationError
 
+from app import config
 from app.database import SessionLocal
+from app.stores import connector
+from app.stores.connector import read_sample_prices
 from app.stores.models import Store
 from app.stores.schemas import StoreCreate
 
@@ -216,3 +221,107 @@ def test_store_without_prices_has_zero_share(client):
             "share_percent": "0.0",
         }
     ]
+
+
+# Sample price connector
+# Step 20: Check that every price in the sample file is correct:
+# the barcode has 13 digits and the price is a number above 0 with 2 decimals.
+# And check that a store that is not in the file gives back an empty list.
+def test_every_sample_price_is_valid():
+    for store_name in ["Amazon", "MediaMarkt", "PcComponentes", "El Corte Inglés", "Fnac"]:
+        rows = read_sample_prices(store_name)
+        assert len(rows) > 0
+        for row in rows:
+            assert len(row["ean"]) == 13 and row["ean"].isdigit()
+            price = Decimal(row["price"])
+            assert price > 0
+            assert price == price.quantize(Decimal("0.01"))
+    assert read_sample_prices("Unknown shop") == []
+
+
+# Step 21: Check that bringing in a store's prices saves the products we know
+# and skips the ones we don't.
+# monkeypatch swaps the connector for a fake one, only during this test, so the test
+# does not depend on what is in the sample file.
+# We only add the product with barcode 1111111111111, so 2222222222222 is skipped.
+def test_fetch_prices_saves_known_products(client, monkeypatch):
+    fake_rows = [
+        {"ean": "1111111111111", "price": "10.00"},
+        {"ean": "2222222222222", "price": "5.00"},
+    ]
+    monkeypatch.setattr(connector, "read_sample_prices", lambda store_name: fake_rows)
+    create_store(client, name="Amazon")
+    client.post("/api/products", json={"name": "Phone", "ean": "1111111111111"})
+
+    response = client.post("/api/stores/1/fetch-prices")
+    assert response.status_code == 200
+    assert response.json() == {"store_id": 1, "prices_saved": 1, "skipped_eans": ["2222222222222"]}
+    # The prices module now has the phone at 10.00 in store 1.
+    offers = client.get("/api/prices/offers", params={"product_id": 1}).json()
+    assert offers[0]["price"] == "10.00"
+    assert offers[0]["store_id"] == 1
+
+
+# Step 22: Check that bringing in prices for a store that does not exist gives 404.
+def test_fetch_prices_of_missing_store(client):
+    response = client.post("/api/stores/99/fetch-prices")
+    assert response.status_code == 404
+
+
+# Live eBay prices
+# Step 23: A fake eBay, so the tests never use the internet or real keys.
+# It answers the pass request with a token, and a search with two offers:
+# one in dollars (skipped) and the cheapest one in euros.
+# io.BytesIO makes our text look like an answer from a website.
+EBAY_SEARCH_ANSWER = {
+    "itemSummaries": [
+        {"price": {"value": "900.00", "currency": "USD"}, "itemWebUrl": "https://ebay.us/1"},
+        {"price": {"value": "949.5", "currency": "EUR"}, "itemWebUrl": "https://ebay.es/2"},
+    ]
+}
+
+
+def fake_ebay(request, timeout):
+    if request.full_url == connector.EBAY_TOKEN_URL:
+        return io.BytesIO(json.dumps({"access_token": "test-token"}).encode())
+    return io.BytesIO(json.dumps(EBAY_SEARCH_ANSWER).encode())
+
+
+# Step 24: A helper that gives the tests fake keys and the fake eBay.
+# monkeypatch changes them only during one test, and puts the real ones back after.
+def use_fake_ebay(monkeypatch):
+    monkeypatch.setattr(config, "EBAY_CLIENT_ID", "test-id")
+    monkeypatch.setattr(config, "EBAY_CLIENT_SECRET", "test-secret")
+    monkeypatch.setattr(connector, "urlopen", fake_ebay)
+
+
+# Step 25: Check that without keys we get our own clear error, and never call eBay.
+def test_ebay_without_keys(monkeypatch):
+    monkeypatch.setattr(config, "EBAY_CLIENT_ID", "")
+    with pytest.raises(connector.LivePricesUnavailable):
+        connector.read_ebay_prices(["0195950643701"])
+
+
+# Step 26: Check that we keep the cheapest offer in euros, with 2 decimals and its link.
+def test_ebay_keeps_the_cheapest_offer_in_euros(monkeypatch):
+    use_fake_ebay(monkeypatch)
+    rows = connector.read_ebay_prices(["0195950643701"])
+    assert rows == [{"ean": "0195950643701", "price": "949.50", "url": "https://ebay.es/2"}]
+
+
+# Step 27: Check the route with source=ebay: it saves the eBay price in the eBay store,
+# it refuses another store (400), and it answers 503 when eBay can't be used.
+def test_fetch_prices_from_ebay(client, monkeypatch):
+    use_fake_ebay(monkeypatch)
+    create_store(client, name="eBay", website="https://www.ebay.es")
+    create_store(client, name="Amazon", website="https://www.amazon.es")
+    client.post("/api/products", json={"name": "iPhone 17", "ean": "0195950643701"})
+
+    response = client.post("/api/stores/1/fetch-prices", params={"source": "ebay"})
+    assert response.json()["prices_saved"] == 1
+    other_store = client.post("/api/stores/2/fetch-prices", params={"source": "ebay"})
+    assert other_store.status_code == 400
+
+    monkeypatch.setattr(config, "EBAY_CLIENT_ID", "")
+    no_keys = client.post("/api/stores/1/fetch-prices", params={"source": "ebay"})
+    assert no_keys.status_code == 503
