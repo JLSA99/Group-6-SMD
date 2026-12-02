@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.users import prices_client, schemas, service
+from app.users import prices_client, products_client, schemas, service
 
 router = APIRouter(prefix="/api/users", tags=["users"])
 
@@ -38,11 +38,29 @@ def login(data: schemas.LoginIn, db: Session = Depends(get_db)):
 # ---------- Price alerts ----------
 
 
+def product_exists_lookup():
+    """How users asks products if a product exists. Tests replace it with a fake."""
+    return products_client.product_exists
+
+
 @router.post("/alerts", response_model=schemas.PriceAlertOut, status_code=201)
-def create_alert(data: schemas.PriceAlertCreate, db: Session = Depends(get_db)):
-    # An alert needs an existing user.
+def create_alert(
+    data: schemas.PriceAlertCreate,
+    db: Session = Depends(get_db),
+    product_exists=Depends(product_exists_lookup),
+):
+    # An alert needs an existing user...
     if service.get_user(db, data.user_id) is None:
         raise HTTPException(status_code=404, detail="User not found")
+    # ...and an existing product, which only the products module can tell (through its API).
+    try:
+        found = product_exists(data.product_id)
+    except products_client.ProductsUnavailable as error:
+        raise HTTPException(
+            status_code=503, detail="Products are not available right now"
+        ) from error
+    if not found:
+        raise HTTPException(status_code=404, detail="Product not found")
     return service.create_alert(db, data)
 
 

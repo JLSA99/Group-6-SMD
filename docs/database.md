@@ -58,7 +58,7 @@ existing ones: in development, delete `shopping_detective.db` after changing a t
 Rules:
 
 - A user's email is unique (409 if repeated, also when changing it).
-- An alert needs an existing user (404). Deleting a user also deletes their alerts.
+- An alert needs an existing user (404) and an existing product (404, checked with `products`; 503 if `products` cannot be reached). Deleting a user also deletes their alerts.
 - To follow another product, create a new alert: an alert's `product_id` does not change.
 - An alert is **triggered** when the current lowest price of its product (from `prices`) is
   at or below its target, in the same currency. Paused alerts (`is_active` false) are skipped.
@@ -73,7 +73,7 @@ Rules:
 | GET | `/api/users/{id}` | one user, 404 if unknown |
 | PATCH | `/api/users/{id}` | change name, email or password (only the fields sent) |
 | DELETE | `/api/users/{id}` | delete a user and their alerts → 204 |
-| POST | `/api/users/alerts` | create a price alert |
+| POST | `/api/users/alerts` | create a price alert (404 if the user or the product does not exist) |
 | GET | `/api/users/alerts?user_id=` | list price alerts, optionally of one user |
 | GET | `/api/users/alerts/{id}` | one price alert, 404 if unknown |
 | PATCH | `/api/users/alerts/{id}` | change `target_price`, `currency` or `is_active` (pause / resume) |
@@ -91,6 +91,9 @@ product has no prices yet.
 `GET /api/prices/offers/lowest?product_id=` (`app/users/prices_client.py`), never through
 its table. The address is the `API_BASE_URL` setting (default `http://127.0.0.1:8000`, the
 app itself), so it works locally and in Docker without changes.
+
+To check that the product of a new alert exists, `users` asks `products` through its API,
+`GET /api/products/{id}` (`app/users/products_client.py`).
 
 ### Pages
 
