@@ -181,7 +181,7 @@ uv run python -m app.seed
 It adds 5 stores (Amazon, MediaMarkt, PcComponentes, El Corte Inglés, Fnac), 16 real electronics
 products with their barcodes, their prices, a demo user (`demo@shoppingdetective.es`, password
 `demo12345`) a shopping list and two price alerts (one reached, one waiting). Today's prices come from the stores connector (a real snapshot);
-the older prices (60, 25 and 5 days ago) are an example history so the charts move. The shipping
+the older prices (one a week for about 3 months, with a Black Friday drop) are an example history so the charts move. The shipping
 costs of the stores are examples too. Each module's data is added with that module's own service
 functions. If the database already has stores, it adds nothing. To start again, delete
 `shopping_detective.db`.
