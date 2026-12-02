@@ -215,7 +215,19 @@ Every pull request is reviewed and approved by **one other member** before it is
 
 ## ▶️ How to run it
 
-> 🚧 Coming with the containers milestone: `cp .env.example .env`, then `docker compose up`.
+You need [Docker](https://www.docker.com/products/docker-desktop/) installed.
+
+```bash
+cp .env.example .env
+docker compose up --build
+```
+
+This starts the PostgreSQL database and the API. Then open:
+
+- the app: <http://localhost:8000>
+- the API documentation: <http://localhost:8000/docs>
+
+To stop it, press `Ctrl+C`. `docker compose down` removes the containers and keeps the data; add `-v` to delete the data too.
 
 ---
 
