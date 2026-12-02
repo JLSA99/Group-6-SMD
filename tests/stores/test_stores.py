@@ -161,6 +161,25 @@ def test_delete_store(client):
     assert client.delete("/api/stores/1").status_code == 404
 
 
+# Step 15b: Check that a store that still has prices is not deleted (409),
+# so no price is left pointing to a store that is gone.
+def test_store_with_prices_is_not_deleted(client):
+    create_store(client)
+    client.post("/api/prices/offers", json={"store_id": 1, "product_id": 1, "price": "1.00"})
+    assert client.delete("/api/stores/1").status_code == 409
+    assert client.get("/api/stores/1").status_code == 200
+
+
+# Step 15c: Check the stricter rules: a name made only of spaces and a website
+# without an address are refused (422), and "amazon" clashes with "Amazon" (409).
+def test_names_and_websites_are_checked(client):
+    assert client.post("/api/stores", json={**NEW_STORE, "name": "   "}).status_code == 422
+    assert client.post("/api/stores", json={**NEW_STORE, "website": "https://"}).status_code == 422
+    create_store(client, name=" Amazon ")
+    assert client.get("/api/stores/1").json()["name"] == "Amazon"
+    assert client.post("/api/stores", json={**NEW_STORE, "name": "amazon"}).status_code == 409
+
+
 # Calculated result: share of best prices
 # Step 16: A helper that saves the price of one product in one store through the API,
 # and checks that it was created (201).

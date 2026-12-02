@@ -8,6 +8,7 @@
 from datetime import datetime, timezone
 from decimal import ROUND_HALF_UP, Decimal
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.prices import service as prices_service
@@ -29,9 +30,11 @@ def get_store(db: Session, store_id: int):
 
 
 # Step 4: Find one store by its name. We use it to stop two stores having the same name.
+# We compare both names in lowercase (func.lower), so "Amazon" and "amazon" count as
+# the same name.
 def get_store_by_name(db: Session, name: str):
-    """One store by its name, or None. Used to stop two stores with the same name."""
-    return db.query(models.Store).filter(models.Store.name == name).first()
+    """One store by its name (capitals don't matter), or None."""
+    return db.query(models.Store).filter(func.lower(models.Store.name) == name.lower()).first()
 
 
 # Step 5: Add a new store.
@@ -59,6 +62,13 @@ def update_store(db: Session, store: models.Store, data: schemas.StoreUpdate):
 
 
 # Step 7: Delete a store and save the change.
+# Before deleting, the router asks has_prices: if the prices module still has prices of
+# this store, we don't delete it, or those prices would point to a store that is gone.
+def has_prices(db: Session, store: models.Store):
+    """True if the prices module has at least one price of this store."""
+    return len(prices_service.list_offers(db, store_id=store.id)) > 0
+
+
 def delete_store(db: Session, store: models.Store):
     db.delete(store)
     db.commit()

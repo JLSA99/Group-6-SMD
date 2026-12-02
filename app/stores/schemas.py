@@ -13,18 +13,25 @@ from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+# The rule for a website: "http://" or "https://", then an address with a dot and no spaces.
+WEBSITE = r"^https?://[^\s/]+\.[^\s]+$"
+
 
 # Step 2: The form to add a new store.
 # Each line is one value and its rules. If a rule is broken, the API refuses the data.
-# - name: between 1 and 100 characters.
-# - website: up to 500 characters, and it must start with "http://" or "https://".
+# - name: between 1 and 100 characters. Spaces at the start and the end are removed first
+#   (str_strip_whitespace), so a name made only of spaces is refused.
+# - website: up to 500 characters. It must start with "http://" or "https://" and then
+#   have a real address with a dot, like "www.fnac.es", so "https://" alone is refused.
 # - country: two capital letters, like "ES". If we don't give one, it is "ES".
 # - shipping_cost: 0 or more, with at most 2 decimals. If we don't give one, it is 0.00.
 # - free_shipping_threshold: same rules as the price, but it can be left empty
 #   (empty means the store never gives free delivery).
 class StoreCreate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     name: str = Field(min_length=1, max_length=100)
-    website: str = Field(max_length=500, pattern=r"^https?://")
+    website: str = Field(max_length=500, pattern=WEBSITE)
     country: str = Field(default="ES", pattern=r"^[A-Z]{2}$")
     shipping_cost: Decimal = Field(default=Decimal("0.00"), ge=0, max_digits=12, decimal_places=2)
     free_shipping_threshold: Decimal | None = Field(
@@ -36,8 +43,10 @@ class StoreCreate(BaseModel):
 # The rules are the same as in Step 2, but every value can be left out,
 # so people only send the values they want to change.
 class StoreUpdate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     name: str | None = Field(default=None, min_length=1, max_length=100)
-    website: str | None = Field(default=None, max_length=500, pattern=r"^https?://")
+    website: str | None = Field(default=None, max_length=500, pattern=WEBSITE)
     country: str | None = Field(default=None, pattern=r"^[A-Z]{2}$")
     shipping_cost: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
     free_shipping_threshold: Decimal | None = Field(

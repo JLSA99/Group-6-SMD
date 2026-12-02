@@ -13,6 +13,7 @@ router = APIRouter(prefix="/api/stores", tags=["stores"])
 
 NOT_FOUND = "Store not found"
 NAME_TAKEN = "A store with this name already exists"
+HAS_PRICES = "This store still has prices, so it cannot be deleted"
 
 
 @router.post("", response_model=schemas.StoreOut, status_code=201)
@@ -68,6 +69,9 @@ def delete_store(store_id: int, db: Session = Depends(get_db)):
     store = service.get_store(db, store_id)
     if store is None:
         raise HTTPException(status_code=404, detail=NOT_FOUND)
+    # A store with prices is not deleted, so no price points to a store that is gone.
+    if service.has_prices(db, store):
+        raise HTTPException(status_code=409, detail=HAS_PRICES)
     service.delete_store(db, store)
 
 
