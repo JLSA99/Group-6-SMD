@@ -40,6 +40,10 @@ def competitiveness(db: Session = Depends(get_db)):
 def basket_cost(data: schemas.BasketIn, db: Session = Depends(get_db)):
     # POST because the client sends a whole basket (a list of products) in the body.
     # Like "/competitiveness", it comes before "/{store_id}".
+    # A product that does not exist gives 404, instead of being "missing" in every store.
+    unknown = service.unknown_products(db, data.items)
+    if unknown:
+        raise HTTPException(status_code=404, detail=f"Product not found: {unknown}")
     return service.basket_cost(db, data.items)
 
 

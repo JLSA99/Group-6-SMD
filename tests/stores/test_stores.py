@@ -347,11 +347,19 @@ def test_fetch_prices_from_ebay(client, monkeypatch):
 
 
 # Calculated result: total cost of a basket in each store
+# Step 27b: A helper that adds products 1, 2, ... through the products API,
+# because the basket only accepts products that exist.
+def add_products(client, count):
+    for number in range(1, count + 1):
+        client.post("/api/products", json={"name": f"Product {number}"})
+
+
 # Step 28: Check that delivery is added when the basket is below the free shipping amount.
 # Amazon (from Step 7) charges 5.99 and is free from 50.00.
 # 2 x 10.00 = 20.00, so the total is 20.00 + 5.99 = 25.99.
 def test_basket_cost_adds_shipping_below_the_threshold(client):
     create_store(client)
+    add_products(client, 1)
     add_price(client, store_id=1, product_id=1, price="10.00")
 
     basket = {"items": [{"product_id": 1, "quantity": 2}]}
@@ -367,6 +375,7 @@ def test_basket_cost_adds_shipping_below_the_threshold(client):
 # Step 29: Check that delivery is free when the basket reaches exactly 50.00.
 def test_basket_cost_is_free_shipping_from_the_threshold(client):
     create_store(client)
+    add_products(client, 1)
     add_price(client, store_id=1, product_id=1, price="25.00")
 
     basket = {"items": [{"product_id": 1, "quantity": 2}]}
@@ -380,6 +389,7 @@ def test_basket_cost_is_free_shipping_from_the_threshold(client):
 def test_store_missing_a_product_goes_last(client):
     create_store(client, name="Fnac", shipping_cost="0.00")
     create_store(client, name="Amazon")
+    add_products(client, 2)
     # Fnac only sells product 1. Amazon sells both.
     add_price(client, store_id=1, product_id=1, price="1.00")
     add_price(client, store_id=2, product_id=1, price="2.00")
@@ -396,3 +406,35 @@ def test_store_missing_a_product_goes_last(client):
 def test_empty_basket_is_refused(client):
     response = client.post("/api/stores/basket-cost", json={"items": []})
     assert response.status_code == 422
+
+
+# Step 32: Check that a product that does not exist gives 404.
+def test_basket_with_unknown_product(client):
+    create_store(client)
+    response = client.post("/api/stores/basket-cost", json={"items": [{"product_id": 999}]})
+    assert response.status_code == 404
+
+
+# Step 33: Check that the same product sent twice is joined: 1 + 2 = 3 x 10.00 = 30.00.
+def test_basket_joins_repeated_products(client):
+    create_store(client)
+    add_products(client, 1)
+    add_price(client, store_id=1, product_id=1, price="10.00")
+
+    basket = {"items": [{"product_id": 1, "quantity": 1}, {"product_id": 1, "quantity": 2}]}
+    row = client.post("/api/stores/basket-cost", json=basket).json()[0]
+    assert row["subtotal"] == "30.00"
+
+
+# Step 34: Check that a store that sells nothing of the basket goes last,
+# below a store that sells part of it, even though its total is 0.00.
+def test_store_with_nothing_goes_last(client):
+    create_store(client, name="Fnac", shipping_cost="0.00")
+    create_store(client, name="Amazon", shipping_cost="0.00")
+    add_products(client, 2)
+    # Fnac sells product 1 only. Amazon sells nothing.
+    add_price(client, store_id=1, product_id=1, price="5.00")
+
+    basket = {"items": [{"product_id": 1}, {"product_id": 2}]}
+    rows = client.post("/api/stores/basket-cost", json=basket).json()
+    assert [row["name"] for row in rows] == ["Fnac", "Amazon"]

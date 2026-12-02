@@ -174,37 +174,57 @@ def shipping_for(store: models.Store, subtotal: Decimal):
     return store.shipping_cost
 
 
+# Step 11a: Join the lines of the same product, so a product sent twice
+# (1 + 2 iPhones) counts once with quantity 3. The dictionary keeps the basket's order.
+def join_lines(items: list[schemas.BasketItem]):
+    """product id -> total quantity."""
+    quantities = {}
+    for item in items:
+        quantities[item.product_id] = quantities.get(item.product_id, 0) + item.quantity
+    return quantities
+
+
+# Step 11b: The products of the basket that the products module does not know.
+# The router answers 404 if this list is not empty.
+def unknown_products(db: Session, items: list[schemas.BasketItem]):
+    """The product ids of the basket that don't exist, sorted."""
+    known = {product.id for product in products_service.list_products(db)}
+    return sorted({item.product_id for item in items} - known)
+
+
 # Step 11: Work out how much a whole basket costs in each store, with delivery.
+# 0. We join repeated lines with Step 11a.
 # 1. For each product of the basket, we ask the prices module for its prices
 #    and keep only each store's latest price, like in Step 8.
 #    We keep them in a dictionary: store id -> {product id -> price}.
 # 2. For each store, we add up price x quantity of every product it sells,
 #    and we write down the products it does not sell.
 # 3. We add the delivery price with Step 10 and get the total.
-# 4. We sort the list: stores that sell everything come first, and among them
-#    the cheapest total comes first. (False comes before True when Python sorts,
-#    so "not has_all_products" puts the complete stores on top.)
+# 4. We sort the list by how many products are missing (0 first), and then by the
+#    cheapest total. So stores that sell everything come first, and a store that sells
+#    nothing of the basket (total 0.00) goes last, not above a store that has part of it.
 def basket_cost(db: Session, items: list[schemas.BasketItem]):
     """For each store: the cost of the whole basket, shipping included."""
     now = datetime.now(timezone.utc)
+    quantities = join_lines(items)
 
     prices = {}  # store id -> {product id -> latest price there}
-    for item in items:
-        offers = prices_service.list_offers(db, product_id=item.product_id)
+    for product_id in quantities:
+        offers = prices_service.list_offers(db, product_id=product_id)
         for offer in prices_service.latest_per_store(offers, now):
-            prices.setdefault(offer.store_id, {})[item.product_id] = offer.price
+            prices.setdefault(offer.store_id, {})[product_id] = offer.price
 
     results = []
     for store in list_stores(db):
         store_prices = prices.get(store.id, {})
         subtotal = Decimal("0.00")
         missing = []
-        for item in items:
-            price = store_prices.get(item.product_id)
+        for product_id, quantity in quantities.items():
+            price = store_prices.get(product_id)
             if price is None:
-                missing.append(item.product_id)
+                missing.append(product_id)
             else:
-                subtotal += price * item.quantity
+                subtotal += price * quantity
         shipping = shipping_for(store, subtotal)
         results.append(
             {
@@ -217,6 +237,6 @@ def basket_cost(db: Session, items: list[schemas.BasketItem]):
                 "total": subtotal + shipping,
             }
         )
-    # Complete stores first, then the cheapest total first.
-    results.sort(key=lambda row: (not row["has_all_products"], row["total"]))
+    # Fewest missing products first, then the cheapest total first.
+    results.sort(key=lambda row: (len(row["missing_product_ids"]), row["total"]))
     return results
