@@ -1,0 +1,61 @@
+"""Routes of the stores module, all under /api/stores."""
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app.stores import schemas, service
+
+router = APIRouter(prefix="/api/stores", tags=["stores"])
+
+NOT_FOUND = "Store not found"
+NAME_TAKEN = "A store with this name already exists"
+
+
+@router.post("", response_model=schemas.StoreOut, status_code=201)
+def create_store(data: schemas.StoreCreate, db: Session = Depends(get_db)):
+    # Two stores cannot have the same name.
+    if service.get_store_by_name(db, data.name) is not None:
+        raise HTTPException(status_code=409, detail=NAME_TAKEN)
+    return service.create_store(db, data)
+
+
+@router.get("", response_model=list[schemas.StoreOut])
+def list_stores(db: Session = Depends(get_db)):
+    return service.list_stores(db)
+
+
+@router.get("/competitiveness", response_model=list[schemas.StoreCompetitiveness])
+def competitiveness(db: Session = Depends(get_db)):
+    # This route must come before "/{store_id}", or FastAPI would try to read
+    # the word "competitiveness" as a store id.
+    return service.competitiveness(db)
+
+
+@router.get("/{store_id}", response_model=schemas.StoreOut)
+def read_store(store_id: int, db: Session = Depends(get_db)):
+    store = service.get_store(db, store_id)
+    if store is None:
+        raise HTTPException(status_code=404, detail=NOT_FOUND)
+    return store
+
+
+@router.patch("/{store_id}", response_model=schemas.StoreOut)
+def update_store(store_id: int, data: schemas.StoreUpdate, db: Session = Depends(get_db)):
+    store = service.get_store(db, store_id)
+    if store is None:
+        raise HTTPException(status_code=404, detail=NOT_FOUND)
+    # The new name cannot belong to another store.
+    if data.name is not None:
+        same_name = service.get_store_by_name(db, data.name)
+        if same_name is not None and same_name.id != store_id:
+            raise HTTPException(status_code=409, detail=NAME_TAKEN)
+    return service.update_store(db, store, data)
+
+
+@router.delete("/{store_id}", status_code=204)
+def delete_store(store_id: int, db: Session = Depends(get_db)):
+    store = service.get_store(db, store_id)
+    if store is None:
+        raise HTTPException(status_code=404, detail=NOT_FOUND)
+    service.delete_store(db, store)

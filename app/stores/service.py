@@ -1,0 +1,116 @@
+"""Logic of the stores module (no HTTP here; the router handles that)."""
+
+# Step 1: Import the tools we need.
+# datetime and timezone give us the current time. Decimal stores exact numbers,
+# and ROUND_HALF_UP rounds the usual way (2.45 becomes 2.5).
+# Session is our conversation with the database.
+# prices_service gives us the prices, and models and schemas are the stores table and forms.
+from datetime import datetime, timezone
+from decimal import ROUND_HALF_UP, Decimal
+
+from sqlalchemy.orm import Session
+
+from app.prices import service as prices_service
+from app.stores import models, schemas
+
+
+# Step 2: Get all the stores, sorted by name from A to Z.
+def list_stores(db: Session):
+    """All stores, sorted by name so the list is easy to read."""
+    return db.query(models.Store).order_by(models.Store.name).all()
+
+
+# Step 3: Find one store by its number. If it doesn't exist, we get None (nothing).
+def get_store(db: Session, store_id: int):
+    """One store by its id, or None if it does not exist."""
+    return db.get(models.Store, store_id)
+
+
+# Step 4: Find one store by its name. We use it to stop two stores having the same name.
+def get_store_by_name(db: Session, name: str):
+    """One store by its name, or None. Used to stop two stores with the same name."""
+    return db.query(models.Store).filter(models.Store.name == name).first()
+
+
+# Step 5: Add a new store.
+# We take the values from the form, make a store with them, save it,
+# and read it back so it has its new number and dates.
+def create_store(db: Session, data: schemas.StoreCreate):
+    new_store = models.Store(**data.model_dump())
+    db.add(new_store)
+    db.commit()
+    db.refresh(new_store)
+    return new_store
+
+
+# Step 6: Change a store.
+# We only take the values the person actually sent, put each one on the store,
+# then save it and read it back.
+def update_store(db: Session, store: models.Store, data: schemas.StoreUpdate):
+    """Change only the fields the client sent."""
+    changes = data.model_dump(exclude_unset=True)
+    for field, value in changes.items():
+        setattr(store, field, value)
+    db.commit()
+    db.refresh(store)
+    return store
+
+
+# Step 7: Delete a store and save the change.
+def delete_store(db: Session, store: models.Store):
+    db.delete(store)
+    db.commit()
+
+
+# Step 8: Rank the stores by how often they have the cheapest price.
+# 1. We get all the prices and put them in groups, one group per product.
+# 2. For each product, we keep only each store's latest price and find the lowest one.
+#    We count how many products each store has a price for,
+#    and how many times it has the lowest price (if two stores tie, both count).
+# 3. For each store, we work out the percentage of its products where it is cheapest,
+#    rounded to 1 decimal (for example 66.7).
+# 4. We sort the list so the store with the highest percentage comes first.
+def competitiveness(db: Session):
+    """For each store: how many of its products it sells at the lowest price.
+
+    Uses the prices module's own functions, never its table directly.
+    Only the latest price of each store counts (the "current" price).
+    """
+    now = datetime.now(timezone.utc)
+    offers = prices_service.list_offers(db)
+
+    # Put the price readings in groups, one group per product.
+    by_product = {}
+    for offer in offers:
+        by_product.setdefault(offer.product_id, []).append(offer)
+
+    compared = {}  # store id -> how many products have a current price there
+    best = {}  # store id -> how many of those it sells at the lowest price
+    for product_offers in by_product.values():
+        current = prices_service.latest_per_store(product_offers, now)
+        if not current:
+            continue
+        lowest = min(offer.price for offer in current)
+        for offer in current:
+            compared[offer.store_id] = compared.get(offer.store_id, 0) + 1
+            # If two stores share the lowest price, both count as best.
+            if offer.price == lowest:
+                best[offer.store_id] = best.get(offer.store_id, 0) + 1
+
+    results = []
+    for store in list_stores(db):
+        products = compared.get(store.id, 0)
+        wins = best.get(store.id, 0)
+        share = Decimal("0") if products == 0 else Decimal(wins * 100) / products
+        results.append(
+            {
+                "store_id": store.id,
+                "name": store.name,
+                "products_compared": products,
+                "best_price_count": wins,
+                "share_percent": share.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP),
+            }
+        )
+    # Most competitive store first.
+    results.sort(key=lambda row: row["share_percent"], reverse=True)
+    return results
