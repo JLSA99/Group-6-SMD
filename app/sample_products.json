@@ -1,0 +1,18 @@
+[
+  {"name": "Apple iPhone 17 256GB Blanco", "brand": "Apple", "ean": "0195950643701", "category": "Smartphones"},
+  {"name": "Samsung Galaxy S26 Ultra 12GB 256GB Negro", "brand": "Samsung", "ean": "8806097821250", "category": "Smartphones"},
+  {"name": "Samsung Galaxy A57 5G 8GB 256GB Gris", "brand": "Samsung", "ean": "8806099025847", "category": "Smartphones"},
+  {"name": "Google Pixel 10a 128GB Obsidiana", "brand": "Google", "ean": "0840353949737", "category": "Smartphones"},
+  {"name": "Apple AirPods Pro 3", "brand": "Apple", "ean": "0195950543742", "category": "Headphones"},
+  {"name": "Apple AirPods 4 con Cancelación Activa de Ruido", "brand": "Apple", "ean": "0195949689673", "category": "Headphones"},
+  {"name": "Sony WH-1000XM6 Negro", "brand": "Sony", "ean": "4548736162617", "category": "Headphones"},
+  {"name": "JBL Flip 7 Blanco", "brand": "JBL", "ean": "1200130019302", "category": "Speakers"},
+  {"name": "Nintendo Switch 2", "brand": "Nintendo", "ean": "0045496321444", "category": "Consoles"},
+  {"name": "Sony PlayStation 5 Slim Digital Edition 825GB (chasis E)", "brand": "Sony", "ean": "0711719020837", "category": "Consoles"},
+  {"name": "Apple iPad 11 (2025) A16 128GB WiFi Azul", "brand": "Apple", "ean": "0195950086546", "category": "Tablets"},
+  {"name": "Amazon Kindle Paperwhite (2024) 16GB Negro, con publicidad", "brand": "Amazon", "ean": "0840268998295", "category": "Ereaders"},
+  {"name": "Amazon Echo Dot (5.ª generación) Blanco", "brand": "Amazon", "ean": "0840080503097", "category": "Smart home"},
+  {"name": "Logitech MX Master 3S Grafito", "brand": "Logitech", "ean": "5099206129382", "category": "Accessories"},
+  {"name": "Samsung 990 PRO 2TB SSD NVMe M.2", "brand": "Samsung", "ean": "8806094215038", "category": "Storage"},
+  {"name": "Philips 24E2N1100LB monitor 24 pulgadas Full HD 100 Hz", "brand": "Philips", "ean": "8721038000351", "category": "Monitors"}
+]

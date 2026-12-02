@@ -169,3 +169,19 @@ offer on eBay Spain for each barcode. It needs two free keys from
 [developer.ebay.com](https://developer.ebay.com), set as `EBAY_CLIENT_ID` and
 `EBAY_CLIENT_SECRET` in `.env` (see `.env.example`). The keys are never in the code. The tests
 use a fake eBay, so they never need the internet or real keys.
+
+## Sample data (Sara F.)
+
+To try the app with data, run this once on an empty database:
+
+```bash
+uv run python -m app.seed
+```
+
+It adds 5 stores (Amazon, MediaMarkt, PcComponentes, El Corte Inglés, Fnac), 16 real electronics
+products with their barcodes, their prices, a demo user (`demo@shoppingdetective.es`, password
+`demo12345`) a shopping list and two price alerts (one reached, one waiting). Today's prices come from the stores connector (a real snapshot);
+the older prices (60, 25 and 5 days ago) are an example history so the charts move. The shipping
+costs of the stores are examples too. Each module's data is added with that module's own service
+functions. If the database already has stores, it adds nothing. To start again, delete
+`shopping_detective.db`.
