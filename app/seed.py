@@ -25,6 +25,8 @@ from app.prices import service as prices_service
 from app.prices.schemas import PriceOfferCreate
 from app.products import service as products_service
 from app.products.schemas import ProductCreate
+from app.purchases import service as purchases_service
+from app.purchases.schemas import BudgetCreate, PurchaseCreate
 from app.stores import connector
 from app.stores import service as stores_service
 from app.stores.schemas import StoreCreate
@@ -78,6 +80,16 @@ HISTORY = [
 # Step 5: A demo user everyone can log in with.
 DEMO_USER = {"email": "demo@shoppingdetective.es", "name": "Demo", "password": "demo12345"}
 
+# Step 5b: What the demo user bought, so the purchases page and "Saved this month" have data.
+# Each pair is (product barcode, how many days ago). The user bought each one in the store
+# with the cheapest price, at that price. Days are counted back from today but never before
+# the 1st of the month, so these purchases always fall in the current month.
+DEMO_PURCHASES = [("0195950543742", 6), ("0840080503097", 3), ("1200130019302", 1)]
+# One purchase from last month, so the page shows more than one month.
+LAST_MONTH_PURCHASE = "5099206129382"  # Logitech MX Master 3S
+# The budget of the current month.
+DEMO_BUDGET = "1000.00"
+
 
 # Step 6: Fill the database, but only if it has no stores yet.
 # 1. Add the stores and the products.
@@ -125,7 +137,39 @@ def seed(db):
     for ean, target in [("0195950543742", "220.00"), ("0840268998295", "180.00")]:
         alert = PriceAlertCreate(user_id=user.id, product_id=product_ids[ean], target_price=target)
         users_service.create_alert(db, alert)
+
+    add_demo_purchases(db, user.id, stores, product_ids, now)
     return True
+
+
+# Step 6b: Add the demo user's purchases and the budget of this month.
+# 1. Find the cheapest store and price of each product in the connector's sample prices.
+# 2. Add the purchases of this month and one of last month, at those prices.
+# 3. Add the budget of this month.
+def add_demo_purchases(db, user_id, stores, product_ids, now):
+    cheapest = {}  # barcode -> (store id, price)
+    for store in stores:
+        for row in connector.read_sample_prices(store.name):
+            price = Decimal(row["price"])
+            if row["ean"] not in cheapest or price < cheapest[row["ean"]][1]:
+                cheapest[row["ean"]] = (store.id, price)
+
+    month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    bought = [(ean, max(now - timedelta(days=days), month_start)) for ean, days in DEMO_PURCHASES]
+    bought.append((LAST_MONTH_PURCHASE, month_start - timedelta(days=10)))
+    for ean, when in bought:
+        store_id, price = cheapest[ean]
+        purchase = PurchaseCreate(
+            user_id=user_id,
+            product_id=product_ids[ean],
+            store_id=store_id,
+            price_paid=price,
+            purchased_at=when,
+        )
+        purchases_service.create_purchase(db, purchase)
+
+    budget = BudgetCreate(user_id=user_id, month=now.strftime("%Y-%m"), amount=DEMO_BUDGET)
+    purchases_service.create_budget(db, budget)
 
 
 # Step 7: What happens when we run "uv run python -m app.seed".
@@ -135,7 +179,7 @@ def main():
     Base.metadata.create_all(bind=engine)
     with SessionLocal() as db:
         if seed(db):
-            print("Sample data added: 5 stores, 16 products, prices, alerts and a list.")
+            print("Sample data added: 5 stores, 16 products, prices, alerts, a list and purchases.")
         else:
             print("The database already has stores, so nothing was added.")
 

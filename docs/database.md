@@ -254,5 +254,7 @@ products with their barcodes, their prices, a demo user (`demo@shoppingdetective
 `demo12345`) a shopping list and two price alerts (one reached, one waiting). Today's prices come from the stores connector (a real snapshot);
 the older prices (one a week for about 3 months, with a Black Friday drop) are an example history so the charts move. The shipping
 costs of the stores are examples too. Each module's data is added with that module's own service
-functions. If the database already has stores, it adds nothing. To start again, delete
+functions. The demo user also has 4 purchases (3 this month, 1 last month, each at the
+cheapest store's price) and a budget of 1000.00 for this month, so the purchases page and
+"Saved this month" show real numbers. If the database already has stores, it adds nothing. To start again, delete
 `shopping_detective.db`.
