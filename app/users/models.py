@@ -4,9 +4,9 @@ Money is always NUMERIC (Decimal in Python), never a float.
 Timestamps are stored in UTC.
 """
 
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, Numeric, String
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String
 
-from app.database import Base, utc_now
+from app.database import Base, Money, utc_now
 
 
 class User(Base):
@@ -28,7 +28,7 @@ class PriceAlert(Base):
     # The product belongs to the products module. Modules talk through the API,
     # not through each other's tables, so this is a plain id (no foreign key).
     product_id = Column(Integer, nullable=False)
-    target_price = Column(Numeric(12, 2), nullable=False)
+    target_price = Column(Money, nullable=False)  # shared type: Decimal, 2 decimals, never a float
     currency = Column(String(3), nullable=False, default="EUR")
     is_active = Column(Boolean, nullable=False, default=True)
     created_at = Column(DateTime(timezone=True), nullable=False, default=utc_now)
