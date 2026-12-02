@@ -128,6 +128,49 @@ One row per price reading of a product in a store, so the rows are the price his
 | `GET /api/prices/offers/lowest?product_id=` | current lowest price over all stores; 404 if the product has no prices |
 | `GET /api/prices/offers/stats?product_id=&days=30` | current lowest, min, max, average and change in % over the last days (1 to 365); 404 if none |
 
+## Module `stores` (Sara F.)
+
+### stores
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| id | integer | yes | primary key |
+| name | text (100) | yes | unique |
+| website | text (500) | yes | starts with `http://` or `https://` |
+| country | text (2) | yes | two capital letters, default `ES` |
+| shipping_cost | NUMERIC(12, 2) | yes | default `0.00` |
+| free_shipping_threshold | NUMERIC(12, 2) | no | shipping is free from this amount; empty means never free |
+| created_at, updated_at | timestamptz | yes | UTC |
+
+### Endpoints
+
+| Method | Route | What it does |
+|---|---|---|
+| POST | `/api/stores` | add a store → 201, 409 if the name exists |
+| GET | `/api/stores` | list stores, A to Z |
+| GET | `/api/stores/{id}` | one store, 404 if unknown |
+| PATCH | `/api/stores/{id}` | change only the fields sent |
+| DELETE | `/api/stores/{id}` | delete a store → 204 |
+| GET | `/api/stores/competitiveness` | for each store, how often it has the lowest price |
+| POST | `/api/stores/basket-cost` | total cost of a basket in each store, shipping included |
+| POST | `/api/stores/{id}/fetch-prices` | bring in the store's prices from the sample file; `?source=ebay` uses the eBay API for the eBay store (400 for other stores, 503 without keys) |
+
+### How `stores` talks to other modules
+
+`stores` reads prices only through the functions of `app/prices/service.py` and saves new
+prices with `create_offer`. It finds products by their EAN with `app/products/service.py`.
+
+The connector (`app/stores/connector.py`) reads `app/stores/sample_prices.json`: real prices of
+16 popular electronics in Amazon, MediaMarkt, PcComponentes, El Corte Inglés and Fnac, copied
+once from Spanish price comparison sites (a snapshot from autumn 2026), with a link to each
+product or to the store's search for its barcode. No scraping is used.
+
+Optional live prices: `?source=ebay` asks the official eBay Browse API for the cheapest new
+offer on eBay Spain for each barcode. It needs two free keys from
+[developer.ebay.com](https://developer.ebay.com), set as `EBAY_CLIENT_ID` and
+`EBAY_CLIENT_SECRET` in `.env` (see `.env.example`). The keys are never in the code. The tests
+use a fake eBay, so they never need the internet or real keys.
+
 ## Module `purchases` (Tomas M.)
 
 ### purchases
@@ -197,3 +240,19 @@ Rules:
 `GET /api/prices/offers/stats?product_id=&days=30` (field `average`,
 `app/purchases/prices_client.py`), never through its table. It asks once per product. The
 address is the `API_BASE_URL` setting, as in `users`.
+
+## Sample data (Sara F.)
+
+To try the app with data, run this once on an empty database:
+
+```bash
+uv run python -m app.seed
+```
+
+It adds 5 stores (Amazon, MediaMarkt, PcComponentes, El Corte Inglés, Fnac), 16 real electronics
+products with their barcodes, their prices, a demo user (`demo@shoppingdetective.es`, password
+`demo12345`) a shopping list and two price alerts (one reached, one waiting). Today's prices come from the stores connector (a real snapshot);
+the older prices (one a week for about 3 months, with a Black Friday drop) are an example history so the charts move. The shipping
+costs of the stores are examples too. Each module's data is added with that module's own service
+functions. If the database already has stores, it adds nothing. To start again, delete
+`shopping_detective.db`.
