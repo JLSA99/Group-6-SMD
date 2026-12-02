@@ -68,3 +68,11 @@ class StoreCompetitiveness(BaseModel):
     best_price_count: int
     # Percentage with one decimal, for example "66.7".
     share_percent: Decimal
+
+
+# Step 5: What the API gives back after bringing in a store's prices:
+# how many prices were saved, and the barcodes of products we don't know yet.
+class FetchPricesOut(BaseModel):
+    store_id: int
+    prices_saved: int
+    skipped_eans: list[str]

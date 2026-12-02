@@ -1,10 +1,13 @@
 """Routes of the stores module, all under /api/stores."""
 
+from typing import Literal
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.stores import schemas, service
+from app.stores.connector import LivePricesUnavailable
 
 router = APIRouter(prefix="/api/stores", tags=["stores"])
 
@@ -59,3 +62,21 @@ def delete_store(store_id: int, db: Session = Depends(get_db)):
     if store is None:
         raise HTTPException(status_code=404, detail=NOT_FOUND)
     service.delete_store(db, store)
+
+
+@router.post("/{store_id}/fetch-prices", response_model=schemas.FetchPricesOut)
+def fetch_prices(
+    store_id: int, source: Literal["sample", "ebay"] = "sample", db: Session = Depends(get_db)
+):
+    # Reads the store's prices with the connector and saves them in prices.
+    # ?source=ebay asks the real eBay API instead of the sample file.
+    store = service.get_store(db, store_id)
+    if store is None:
+        raise HTTPException(status_code=404, detail=NOT_FOUND)
+    # eBay prices can only be saved in the eBay store, never in another store.
+    if source == "ebay" and "ebay." not in store.website:
+        raise HTTPException(status_code=400, detail="eBay prices are only for the eBay store")
+    try:
+        return service.fetch_prices(db, store, source)
+    except LivePricesUnavailable as error:
+        raise HTTPException(status_code=503, detail=f"Live prices not available: {error}")

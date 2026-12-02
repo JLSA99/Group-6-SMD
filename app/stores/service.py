@@ -11,7 +11,9 @@ from decimal import ROUND_HALF_UP, Decimal
 from sqlalchemy.orm import Session
 
 from app.prices import service as prices_service
-from app.stores import models, schemas
+from app.prices.schemas import PriceOfferCreate
+from app.products import service as products_service
+from app.stores import connector, models, schemas
 
 
 # Step 2: Get all the stores, sorted by name from A to Z.
@@ -114,3 +116,38 @@ def competitiveness(db: Session):
     # Most competitive store first.
     results.sort(key=lambda row: row["share_percent"], reverse=True)
     return results
+
+
+# Step 9: Bring in the latest prices of one store with the connector.
+# 1. We ask the products module for all products, and make a dictionary
+#    barcode -> product id, so we know which product each price belongs to.
+# 2. We ask the connector for the store's prices: from the sample file,
+#    or live from eBay if source is "ebay".
+# 3. For each price, if we know the product, we save it through the prices module
+#    (as a new reading, so the price history grows). If we don't know the product,
+#    we skip it and write down its barcode.
+def fetch_prices(db: Session, store: models.Store, source: str = "sample"):
+    """Read the store's prices with the connector and save them as new price readings."""
+    product_ids = {
+        product.ean: product.id
+        for product in products_service.list_products(db)
+        if product.ean is not None
+    }
+    if source == "ebay":
+        rows = connector.read_ebay_prices(list(product_ids))
+    else:
+        rows = connector.read_sample_prices(store.name)
+
+    saved = 0
+    skipped = []
+    for row in rows:
+        product_id = product_ids.get(row["ean"])
+        if product_id is None:
+            skipped.append(row["ean"])
+            continue
+        offer = PriceOfferCreate(
+            product_id=product_id, store_id=store.id, price=row["price"], url=row.get("url")
+        )
+        prices_service.create_offer(db, offer)
+        saved += 1
+    return {"store_id": store.id, "prices_saved": saved, "skipped_eans": skipped}

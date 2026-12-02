@@ -1,0 +1,58 @@
+{
+  "Amazon": [
+    {"ean": "0195950643701", "price": "1040.00", "url": "https://www.amazon.es/s?k=0195950643701"},
+    {"ean": "8806099025847", "price": "397.00", "url": "https://www.amazon.es/s?k=8806099025847"},
+    {"ean": "0195950543742", "price": "219.00", "url": "https://www.amazon.es/s?k=0195950543742"},
+    {"ean": "4548736162617", "price": "347.00", "url": "https://www.amazon.es/s?k=4548736162617"},
+    {"ean": "1200130019302", "price": "99.00", "url": "https://www.amazon.es/s?k=1200130019302"},
+    {"ean": "0045496321444", "price": "469.00", "url": "https://www.amazon.es/s?k=0045496321444"},
+    {"ean": "0840268998295", "price": "209.00", "url": "https://www.amazon.es/s?k=0840268998295"},
+    {"ean": "0840080503097", "price": "34.99", "url": "https://www.amazon.es/s?k=0840080503097"},
+    {"ean": "5099206129382", "price": "97.63", "url": "https://www.amazon.es/s?k=5099206129382"}
+  ],
+  "MediaMarkt": [
+    {"ean": "0195950643701", "price": "1089.00", "url": "https://www.mediamarkt.es/es/product/_apple-iphone-17-blanco-256-gb-5g-63-oled-super-retina-xdr-chip-a19-ios-1619684.html"},
+    {"ean": "8806097821250", "price": "1299.00", "url": "https://www.mediamarkt.es/es/search.html?query=8806097821250"},
+    {"ean": "8806099025847", "price": "499.00", "url": "https://www.mediamarkt.es/es/search.html?query=8806099025847"},
+    {"ean": "0840353949737", "price": "449.00", "url": "https://www.mediamarkt.es/es/product/_movil-google-pixel-10a-obsidiana-128gb-8gb-ram-63-poled-a-4222-ppp-google-tensor-g4-5100-mah-1619523.html"},
+    {"ean": "0195950543742", "price": "219.00", "url": "https://www.mediamarkt.es/es/search.html?query=0195950543742"},
+    {"ean": "0195949689673", "price": "145.00", "url": "https://www.mediamarkt.es/es/search.html?query=0195949689673"},
+    {"ean": "4548736162617", "price": "349.00", "url": "https://www.mediamarkt.es/es/product/_auriculares-inalambricos-sony-wh-1000xm6-cancelacion-ruido-30h-autonomia-hi-res-carga-rapida-comodo-plegable-iosandroid-negro-1599427.html"},
+    {"ean": "1200130019302", "price": "103.00", "url": "https://www.mediamarkt.es/es/search.html?query=1200130019302"},
+    {"ean": "0195950086546", "price": "479.00", "url": "https://www.mediamarkt.es/es/search.html?query=0195950086546"},
+    {"ean": "0840268998295", "price": "209.00", "url": "https://www.mediamarkt.es/es/search.html?query=0840268998295"},
+    {"ean": "0840080503097", "price": "89.99", "url": "https://www.mediamarkt.es/eu/product/_altavoz-inteligente-amazon-echo-dot-5-gen-2022-controlador-de-hogar-blanco-1542794.html"},
+    {"ean": "5099206129382", "price": "89.99", "url": "https://www.mediamarkt.es/es/search.html?query=5099206129382"},
+    {"ean": "8806094215038", "price": "663.00", "url": "https://www.mediamarkt.es/es/search.html?query=8806094215038"}
+  ],
+  "PcComponentes": [
+    {"ean": "0195950643701", "price": "1029.00", "url": "https://www.pccomponentes.com/buscar/?query=0195950643701"},
+    {"ean": "8806097821250", "price": "1139.00", "url": "https://www.pccomponentes.com/buscar/?query=8806097821250"},
+    {"ean": "8806099025847", "price": "456.80", "url": "https://www.pccomponentes.com/buscar/?query=8806099025847"},
+    {"ean": "0195950543742", "price": "215.00", "url": "https://www.pccomponentes.com/buscar/?query=0195950543742"},
+    {"ean": "0195949689673", "price": "148.99", "url": "https://www.pccomponentes.com/buscar/?query=0195949689673"},
+    {"ean": "0711719020837", "price": "599.00", "url": "https://www.pccomponentes.com/buscar/?query=0711719020837"},
+    {"ean": "0195950086546", "price": "483.00", "url": "https://www.pccomponentes.com/buscar/?query=0195950086546"},
+    {"ean": "0840268998295", "price": "208.99", "url": "https://www.pccomponentes.com/buscar/?query=0840268998295"},
+    {"ean": "0840080503097", "price": "89.99", "url": "https://www.pccomponentes.com/buscar/?query=0840080503097"},
+    {"ean": "5099206129382", "price": "69.00", "url": "https://www.pccomponentes.com/buscar/?query=5099206129382"},
+    {"ean": "8806094215038", "price": "525.09", "url": "https://www.pccomponentes.com/buscar/?query=8806094215038"},
+    {"ean": "8721038000351", "price": "77.98", "url": "https://www.pccomponentes.com/buscar/?query=8721038000351"}
+  ],
+  "El Corte Inglés": [
+    {"ean": "0195950643701", "price": "959.00", "url": "https://www.elcorteingles.es/search-nwx/?s=0195950643701"},
+    {"ean": "0195950543742", "price": "249.00", "url": "https://www.elcorteingles.es/search-nwx/?s=0195950543742"},
+    {"ean": "0195949689673", "price": "199.00", "url": "https://www.elcorteingles.es/search-nwx/?s=0195949689673"},
+    {"ean": "0195950086546", "price": "469.00", "url": "https://www.elcorteingles.es/electronica/A54871211-0195950086546-pr-apple-ipad-11-2025-a16-wi-fi-azul-128-gb/"},
+    {"ean": "8721038000351", "price": "79.90", "url": "https://www.elcorteingles.es/search-nwx/?s=8721038000351"}
+  ],
+  "Fnac": [
+    {"ean": "0840353949737", "price": "411.98", "url": "https://www.fnac.es/SearchResult/ResultList.aspx?Search=0840353949737"},
+    {"ean": "0195950543742", "price": "219.00", "url": "https://www.fnac.es/SearchResult/ResultList.aspx?Search=0195950543742"},
+    {"ean": "0195949689673", "price": "159.00", "url": "https://www.fnac.es/SearchResult/ResultList.aspx?Search=0195949689673"},
+    {"ean": "0045496321444", "price": "451.52", "url": "https://www.fnac.es/SearchResult/ResultList.aspx?Search=0045496321444"},
+    {"ean": "0711719020837", "price": "599.99", "url": "https://www.fnac.es/SearchResult/ResultList.aspx?Search=0711719020837"},
+    {"ean": "0195950086546", "price": "511.00", "url": "https://www.fnac.es/SearchResult/ResultList.aspx?Search=0195950086546"},
+    {"ean": "5099206129382", "price": "149.06", "url": "https://www.fnac.es/SearchResult/ResultList.aspx?Search=5099206129382"}
+  ]
+}
