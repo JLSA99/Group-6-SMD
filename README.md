@@ -241,3 +241,13 @@ To stop it, press `Ctrl+C`. `docker compose down` removes the containers and kee
 | Blas G. | 👤 `users` | 🐳 Containers and configuration |
 | Susana P. | 🛒 `baskets` | 👀 Code review |
 | Tomas M. | 🧾 `purchases` | ✅ Continuous integration |
+
+## AI Disclosure
+
+This project was primarily developed by our team. We used AI tools (such as large language models) mainly as an organizational and support resource during development. Specifically, AI was used to:
+
+- Review and suggest improvements for code correctness and best practices
+- Help structure and organize this README
+- Guide the team on project organization, file structure, and documentation layout
+
+AI served as a tool to assist and accelerate our work. All final decisions, implementation, testing, and project direction were made by the team.
