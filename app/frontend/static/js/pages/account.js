@@ -14,8 +14,14 @@ const MIN_PASSWORD = 8;
 // After signing in, go back to the page that sent the visitor here (?next=/product/3), else home.
 // Only paths of this site: "/x" yes, "//other.site" or "https://..." no.
 function nextPage() {
-  const next = new URLSearchParams(location.search).get("next") || "/";
-  return next.startsWith("/") && !next.startsWith("//") ? next : "/";
+  // Parse it like the browser does, so "/\evil.com" (read as "//evil.com") is caught too.
+  try {
+    const url = new URL(new URLSearchParams(location.search).get("next") || "/", location.origin);
+    if (url.origin === location.origin) return url.pathname + url.search;
+  } catch {
+    // not a valid address: go home
+  }
+  return "/";
 }
 
 // ---------- form pieces ----------

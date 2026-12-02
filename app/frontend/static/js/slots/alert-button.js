@@ -58,7 +58,8 @@ export const signInHref = () => `/account?next=${encodeURIComponent(location.pat
 // The user's alert for this product, if they already have one (so we edit it, not duplicate it).
 async function findAlert(user, productId) {
   const r = await getJSON(`/api/users/alerts?user_id=${user.id}`);
-  return r.state === "data" ? r.data.find((a) => a.product_id === productId) || null : null;
+  if (r.state !== "data") return undefined; // could not load: do not guess "no alert yet"
+  return r.data.find((a) => a.product_id === productId) || null;
 }
 
 // The current lowest price of a product from the prices module, or null.
@@ -82,6 +83,10 @@ export async function openAlert(product, summary) {
     return;
   }
   const existing = await findAlert(user, product.id);
+  if (existing === undefined) {
+    toast("Could not load your alerts. Try again in a moment.");
+    return;
+  }
   openAlertSheet({
     product,
     lowest: summary?.lowest?.price ?? null,
@@ -190,7 +195,13 @@ export function openAlertSheet({ product, lowest = null, min30 = null, currency 
     button.disabled = false;
     if (!r.ok) return failed(r);
     const reached = lowest && Number(lowest) <= Number(target);
-    done(r.data, reached ? `Already reached: the lowest price is ${money(lowest, cur)}` : `Alert set at ${money(target, cur)}`);
+    const paused = existing && !existing.is_active ? " (still paused)" : "";
+    done(
+      r.data,
+      reached
+        ? `Already reached: the lowest price is ${money(lowest, cur)}${paused}`
+        : `Alert set at ${money(target, cur)}${paused}`,
+    );
   });
 
   if (existing) {
