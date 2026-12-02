@@ -29,7 +29,7 @@ from app.stores import connector
 from app.stores import service as stores_service
 from app.stores.schemas import StoreCreate
 from app.users import service as users_service
-from app.users.schemas import UserCreate
+from app.users.schemas import PriceAlertCreate, UserCreate
 
 # Step 2: The stores. Their names match the connector's sample price file.
 # The shipping costs are examples for the demo, not the stores' real conditions.
@@ -79,7 +79,8 @@ DEMO_USER = {"email": "demo@shoppingdetective.es", "name": "Demo", "password": "
 # 2. For each store, read today's prices with the connector and save the older prices
 #    of Step 4 first, rounded to 2 decimals.
 # 3. Save today's prices with fetch_prices, the same function the API uses.
-# 4. Add the demo user and a shopping list with three products.
+# 4. Add the demo user, a shopping list with three products, and two price alerts:
+#    one already reached (the price is below the target) and one still waiting.
 # It gives back True if it added the data, and False if the database already had stores.
 def seed(db):
     """Add the sample data. Returns False (and does nothing) if there are stores already."""
@@ -114,6 +115,11 @@ def seed(db):
     baskets_service.create_list(
         db, ShoppingListCreate(user_id=user.id, name="Christmas gifts", items=items)
     )
+    # AirPods Pro 3: cheapest now 215.00, target 220.00, so the alert is reached.
+    # Kindle Paperwhite: cheapest now 208.99, target 180.00, so it is still waiting.
+    for ean, target in [("0195950543742", "220.00"), ("0840268998295", "180.00")]:
+        alert = PriceAlertCreate(user_id=user.id, product_id=product_ids[ean], target_price=target)
+        users_service.create_alert(db, alert)
     return True
 
 
@@ -124,7 +130,7 @@ def main():
     Base.metadata.create_all(bind=engine)
     with SessionLocal() as db:
         if seed(db):
-            print("Sample data added: 5 stores, 16 products, prices, 1 user and 1 list.")
+            print("Sample data added: 5 stores, 16 products, prices, alerts and a list.")
         else:
             print("The database already has stores, so nothing was added.")
 

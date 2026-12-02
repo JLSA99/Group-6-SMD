@@ -12,6 +12,8 @@ def test_seed_fills_an_empty_database(client):
 
     assert len(client.get("/api/stores").json()) == 5
     assert len(client.get("/api/products").json()) == 16
+    # The demo user has 2 price alerts.
+    assert len(client.get("/api/users/alerts", params={"user_id": 1}).json()) == 2
     # Every store has prices, so each one is compared on some products.
     for row in client.get("/api/stores/competitiveness").json():
         assert row["products_compared"] > 0
