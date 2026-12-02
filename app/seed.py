@@ -67,8 +67,13 @@ PRODUCTS_FILE = Path(__file__).parent / "sample_products.json"
 
 # Step 4: An example price history, so prices go up and down over time.
 # Each pair is (how many days ago, how much the price was compared with today).
+# There is one price every week for about 3 months, so the price chart looks real.
 # For example (5, "0.90") means: 5 days ago (Black Friday) it was 10% cheaper.
-HISTORY = [(60, "1.06"), (25, "1.03"), (5, "0.90")]
+HISTORY = [
+    (84, "1.08"), (77, "1.07"), (70, "1.09"), (63, "1.06"),
+    (56, "1.05"), (49, "1.07"), (42, "1.04"), (35, "1.03"),
+    (28, "1.05"), (21, "1.02"), (14, "1.01"), (5, "0.90"),
+]  # fmt: skip
 
 # Step 5: A demo user everyone can log in with.
 DEMO_USER = {"email": "demo@shoppingdetective.es", "name": "Demo", "password": "demo12345"}

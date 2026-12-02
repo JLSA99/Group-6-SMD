@@ -17,8 +17,8 @@ def test_seed_fills_an_empty_database(client):
     # Every store has prices, so each one is compared on some products.
     for row in client.get("/api/stores/competitiveness").json():
         assert row["products_compared"] > 0
-    # The iPhone 17 (product 1) is sold in 4 stores, with 4 prices each (3 old and today).
-    assert len(client.get("/api/prices/offers", params={"product_id": 1}).json()) == 16
+    # The iPhone 17 (product 1) is sold in 4 stores, with 13 prices each (12 old and today).
+    assert len(client.get("/api/prices/offers", params={"product_id": 1}).json()) == 52
 
 
 # Step 3: Check that running the seed a second time adds nothing.
