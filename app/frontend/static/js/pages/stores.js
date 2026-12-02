@@ -72,7 +72,7 @@ async function showBestPrices() {
             <div class="pg-row-main"><div class="t">${escapeHTML(row.name)}</div>
             <div class="s">Cheapest for ${row.best_price_count} of ${row.products_compared} products</div>
             <div class="bar" style="margin-top: 6px" role="progressbar" aria-label="Share of best prices" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(share)}"><i style="transform:scaleX(${share / 100})"></i></div></div>
-            <div class="pg-row-end">${escapeHTML(row.share_percent)} %</div></div>`;
+            <div class="pg-row-end">${share.toLocaleString("es-ES", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %</div></div>`;
         })
         .join("");
     },
