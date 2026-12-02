@@ -102,6 +102,15 @@ def test_money_refuses_fractions_of_a_cent():
         Money().process_bind_param(Decimal("9.999"), engine.dialect)
 
 
+def test_money_refuses_negative_amounts():
+    with pytest.raises(ValueError):
+        Money().process_bind_param(Decimal("-1.00"), engine.dialect)
+
+
+def test_money_accepts_zero():
+    assert Money().process_bind_param(Decimal("0.00"), engine.dialect) == Decimal("0.00")
+
+
 # ---------- Timestamps ----------
 # Step 11: Create a small table with created and updated dates, only for this test.
 # Note is built from TimestampMixin and Base, just like a real table that needs dates.
