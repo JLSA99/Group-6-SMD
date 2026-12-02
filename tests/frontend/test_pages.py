@@ -49,8 +49,10 @@ def test_api_routes_still_win(client):
     assert client.get("/health").json() == {"status": "ok"}
 
 
-# The stores page (Sara F., #10) is built and reads both stores endpoints.
+# The stores page (Sara F., #10) is built and reads the stores endpoints,
+# including the basket cost.
 def test_stores_page_reads_the_stores_api(client):
     script = client.get("/static/js/pages/stores.js").text
     assert "comingSoonPage" not in script
     assert "/api/stores/competitiveness" in script
+    assert "/api/stores/basket-cost" in script
