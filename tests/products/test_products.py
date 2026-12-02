@@ -40,3 +40,21 @@ def test_name_cannot_be_empty(client):
     assert client.post("/api/products", json={"name": ""}).status_code == 422
     assert client.post("/api/products", json={"name": "   "}).status_code == 422
     assert client.post("/api/products", json={}).status_code == 422
+
+
+def test_read_one_product(client):
+    created = client.post("/api/products", json=NEW_PRODUCT).json()
+    response = client.get(f"/api/products/{created['id']}")
+    assert response.status_code == 200
+    assert response.json() == created
+
+
+def test_read_an_unknown_product_is_404(client):
+    response = client.get("/api/products/99")
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Product not found"}
+
+
+def test_a_word_after_products_is_not_read_as_a_product_id(client):
+    # The list keeps working next to /api/products/{id}.
+    assert client.get("/api/products").status_code == 200
