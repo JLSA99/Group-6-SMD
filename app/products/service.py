@@ -32,3 +32,8 @@ def create_product(db: Session, data: schemas.ProductCreate):
 
 def list_products(db: Session):
     return db.query(models.Product).order_by(models.Product.id).all()
+
+
+def get_product(db: Session, product_id: int):
+    """One product, or None if there is no product with this id."""
+    return db.get(models.Product, product_id)
