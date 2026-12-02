@@ -27,8 +27,8 @@ from app.stores.schemas import StoreCreate
 def test_store_is_saved_with_exact_money(client):
     db = SessionLocal()
     store = Store(
-        name="Mercadona",
-        website="https://www.mercadona.es",
+        name="MediaMarkt",
+        website="https://www.mediamarkt.es",
         shipping_cost=Decimal("7.20"),
         free_shipping_threshold=Decimal("60.00"),
     )
@@ -48,31 +48,31 @@ def test_store_is_saved_with_exact_money(client):
 # We only give a name and a website. The country should be "ES",
 # delivery should cost 0.00, and there should be no free delivery limit.
 def test_new_store_gets_spain_and_free_delivery_by_default():
-    store = StoreCreate(name="Lidl", website="https://www.lidl.es")
+    store = StoreCreate(name="Fnac", website="https://www.fnac.es")
     assert store.country == "ES"
     assert store.shipping_cost == Decimal("0.00")
     assert store.free_shipping_threshold is None
 
 
-# Step 4: Check that a website without "http" is refused, like "lidl.es".
+# Step 4: Check that a website without "http" is refused, like "fnac.es".
 def test_website_must_start_with_http():
     with pytest.raises(ValidationError):
-        StoreCreate(name="Lidl", website="lidl.es")
+        StoreCreate(name="Fnac", website="fnac.es")
 
 
 # Step 5: Check that the country must be two capital letters, so "spain" is refused.
 def test_country_must_be_two_capital_letters():
     with pytest.raises(ValidationError):
-        StoreCreate(name="Lidl", website="https://www.lidl.es", country="spain")
+        StoreCreate(name="Fnac", website="https://www.fnac.es", country="spain")
 
 
 # Step 6: Check that a delivery price below zero (-1)
 # or with more than 2 decimals (1.999) is refused.
 def test_shipping_cost_cannot_be_negative_or_have_three_decimals():
     with pytest.raises(ValidationError):
-        StoreCreate(name="Lidl", website="https://www.lidl.es", shipping_cost="-1")
+        StoreCreate(name="Fnac", website="https://www.fnac.es", shipping_cost="-1")
     with pytest.raises(ValidationError):
-        StoreCreate(name="Lidl", website="https://www.lidl.es", shipping_cost="1.999")
+        StoreCreate(name="Fnac", website="https://www.fnac.es", shipping_cost="1.999")
 
 
 # API: /api/stores
@@ -83,15 +83,15 @@ def test_shipping_cost_cannot_be_negative_or_have_three_decimals():
 
 # Step 7: The example store we use in the API tests.
 NEW_STORE = {
-    "name": "Carrefour",
-    "website": "https://www.carrefour.es",
+    "name": "Amazon",
+    "website": "https://www.amazon.es",
     "shipping_cost": "5.99",
     "free_shipping_threshold": "50.00",
 }
 
 
 # Step 8: A helper that adds a store through the API.
-# We can change some values, for example create_store(client, name="Lidl").
+# We can change some values, for example create_store(client, name="Fnac").
 # It checks that the store was created (201) and gives back what the API answered.
 def create_store(client, **changes):
     response = client.post("/api/stores", json={**NEW_STORE, **changes})
@@ -104,7 +104,7 @@ def create_store(client, **changes):
 def test_create_store_returns_it_with_money_as_text(client):
     store = create_store(client)
     assert store["id"] == 1
-    assert store["name"] == "Carrefour"
+    assert store["name"] == "Amazon"
     assert store["shipping_cost"] == "5.99"
     assert store["country"] == "ES"
 
@@ -117,38 +117,38 @@ def test_two_stores_cannot_have_the_same_name(client):
 
 
 # Step 11: Check that the list of stores is sorted from A to Z,
-# even when Lidl was added before Carrefour.
+# even when Fnac was added before Amazon.
 def test_list_stores_is_sorted_by_name(client):
-    create_store(client, name="Lidl")
-    create_store(client, name="Carrefour")
+    create_store(client, name="Fnac")
+    create_store(client, name="Amazon")
     names = [store["name"] for store in client.get("/api/stores").json()]
-    assert names == ["Carrefour", "Lidl"]
+    assert names == ["Amazon", "Fnac"]
 
 
 # Step 12: Check that we can read store 1,
 # and that asking for store 99, which doesn't exist, gives "not found" (404).
 def test_read_one_store_and_missing_store(client):
     create_store(client)
-    assert client.get("/api/stores/1").json()["website"] == "https://www.carrefour.es"
+    assert client.get("/api/stores/1").json()["website"] == "https://www.amazon.es"
     assert client.get("/api/stores/99").status_code == 404
 
 
 # Step 13: Check that changing a store only changes what we sent.
-# We only send a new delivery price, so the name must stay "Carrefour".
+# We only send a new delivery price, so the name must stay "Amazon".
 def test_update_changes_only_what_was_sent(client):
     create_store(client)
     response = client.patch("/api/stores/1", json={"shipping_cost": "3.50"})
     assert response.status_code == 200
     store = response.json()
     assert store["shipping_cost"] == "3.50"
-    assert store["name"] == "Carrefour"
+    assert store["name"] == "Amazon"
 
 
 # Step 14: Check that a store can't be renamed to the name of another store (409).
 def test_update_cannot_take_the_name_of_another_store(client):
-    create_store(client, name="Lidl")
-    create_store(client, name="Carrefour")
-    response = client.patch("/api/stores/2", json={"name": "Lidl"})
+    create_store(client, name="Fnac")
+    create_store(client, name="Amazon")
+    response = client.patch("/api/stores/2", json={"name": "Fnac"})
     assert response.status_code == 409
 
 
@@ -190,12 +190,12 @@ def add_price(client, store_id, product_id, price):
 
 
 # Step 17: Check that we count how often each store is the cheapest.
-# Lidl is cheapest for 2 of its 3 products (one of them is a tie),
+# Fnac is cheapest for 2 of its 3 products (one of them is a tie),
 # so it should have 66.7 percent.
 def test_competitiveness_counts_how_often_a_store_is_cheapest(client):
-    create_store(client, name="Lidl")
-    create_store(client, name="Carrefour")
-    # Product 1: Lidl is cheaper. Product 2: Carrefour is cheaper.
+    create_store(client, name="Fnac")
+    create_store(client, name="Amazon")
+    # Product 1: Fnac is cheaper. Product 2: Amazon is cheaper.
     # Product 3: same price, so both count as best.
     add_price(client, store_id=1, product_id=1, price="1.00")
     add_price(client, store_id=2, product_id=1, price="1.50")
@@ -207,34 +207,34 @@ def test_competitiveness_counts_how_often_a_store_is_cheapest(client):
     response = client.get("/api/stores/competitiveness")
     assert response.status_code == 200
     rows = {row["name"]: row for row in response.json()}
-    assert rows["Lidl"]["products_compared"] == 3
-    assert rows["Lidl"]["best_price_count"] == 2
-    assert rows["Lidl"]["share_percent"] == "66.7"
+    assert rows["Fnac"]["products_compared"] == 3
+    assert rows["Fnac"]["best_price_count"] == 2
+    assert rows["Fnac"]["share_percent"] == "66.7"
 
 
 # Step 18: Check that only the newest price of each store counts.
-# Lidl's newest price is higher, so Carrefour is first with 100 percent.
+# Fnac's newest price is higher, so Amazon is first with 100 percent.
 def test_competitiveness_uses_only_the_latest_price(client):
-    create_store(client, name="Lidl")
-    create_store(client, name="Carrefour")
-    # Lidl was cheaper before, but its newest price is higher.
+    create_store(client, name="Fnac")
+    create_store(client, name="Amazon")
+    # Fnac was cheaper before, but its newest price is higher.
     add_price(client, store_id=1, product_id=1, price="1.00")
     add_price(client, store_id=2, product_id=1, price="1.50")
     add_price(client, store_id=1, product_id=1, price="2.00")
 
     rows = client.get("/api/stores/competitiveness").json()
-    assert rows[0]["name"] == "Carrefour"
+    assert rows[0]["name"] == "Amazon"
     assert rows[0]["share_percent"] == "100.0"
 
 
 # Step 19: Check that a store with no prices still shows up in the list, with 0 percent.
 def test_store_without_prices_has_zero_share(client):
-    create_store(client, name="Lidl")
+    create_store(client, name="Fnac")
     rows = client.get("/api/stores/competitiveness").json()
     assert rows == [
         {
             "store_id": 1,
-            "name": "Lidl",
+            "name": "Fnac",
             "products_compared": 0,
             "best_price_count": 0,
             "share_percent": "0.0",
@@ -348,7 +348,7 @@ def test_fetch_prices_from_ebay(client, monkeypatch):
 
 # Calculated result: total cost of a basket in each store
 # Step 28: Check that delivery is added when the basket is below the free shipping amount.
-# Carrefour (from Step 7) charges 5.99 and is free from 50.00.
+# Amazon (from Step 7) charges 5.99 and is free from 50.00.
 # 2 x 10.00 = 20.00, so the total is 20.00 + 5.99 = 25.99.
 def test_basket_cost_adds_shipping_below_the_threshold(client):
     create_store(client)
@@ -378,16 +378,16 @@ def test_basket_cost_is_free_shipping_from_the_threshold(client):
 # Step 30: Check that a store that does not sell every product goes last,
 # even if it is cheaper, and that it says which product is missing.
 def test_store_missing_a_product_goes_last(client):
-    create_store(client, name="Lidl", shipping_cost="0.00")
-    create_store(client, name="Carrefour")
-    # Lidl only sells product 1. Carrefour sells both.
+    create_store(client, name="Fnac", shipping_cost="0.00")
+    create_store(client, name="Amazon")
+    # Fnac only sells product 1. Amazon sells both.
     add_price(client, store_id=1, product_id=1, price="1.00")
     add_price(client, store_id=2, product_id=1, price="2.00")
     add_price(client, store_id=2, product_id=2, price="3.00")
 
     basket = {"items": [{"product_id": 1}, {"product_id": 2}]}
     rows = client.post("/api/stores/basket-cost", json=basket).json()
-    assert [row["name"] for row in rows] == ["Carrefour", "Lidl"]
+    assert [row["name"] for row in rows] == ["Amazon", "Fnac"]
     assert rows[1]["has_all_products"] is False
     assert rows[1]["missing_product_ids"] == [2]
 
