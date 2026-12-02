@@ -102,3 +102,28 @@ app itself), so it works locally and in Docker without changes.
 
 The signed-in user is kept in the browser with `setUser()` from `shell.js`, as the other
 pages expect.
+
+## Module `prices` (Emile H.)
+
+### price_offers
+
+One row per price reading of a product in a store, so the rows are the price history.
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| id | integer | yes | primary key |
+| product_id | integer | yes | id of a product in the `products` module (no foreign key) |
+| store_id | integer | yes | id of a store in the `stores` module (no foreign key) |
+| price | NUMERIC(12, 2) | yes | shared `Money` type; > 0 |
+| currency | text (3) | yes | `EUR` by default |
+| url | text (500) | no | link to the product in the store |
+| observed_at | timestamptz | yes | when the price was seen; now by default |
+
+### Endpoints
+
+| Method and path | What it does |
+|---|---|
+| `POST /api/prices/offers` | add a price reading (201) |
+| `GET /api/prices/offers?product_id=&store_id=` | price history, oldest first; both filters optional |
+| `GET /api/prices/offers/lowest?product_id=` | current lowest price over all stores; 404 if the product has no prices |
+| `GET /api/prices/offers/stats?product_id=&days=30` | current lowest, min, max, average and change in % over the last days (1 to 365); 404 if none |
