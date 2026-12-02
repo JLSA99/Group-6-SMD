@@ -325,3 +325,55 @@ def test_fetch_prices_from_ebay(client, monkeypatch):
     monkeypatch.setattr(config, "EBAY_CLIENT_ID", "")
     no_keys = client.post("/api/stores/1/fetch-prices", params={"source": "ebay"})
     assert no_keys.status_code == 503
+
+
+# Calculated result: total cost of a basket in each store
+# Step 28: Check that delivery is added when the basket is below the free shipping amount.
+# Carrefour (from Step 7) charges 5.99 and is free from 50.00.
+# 2 x 10.00 = 20.00, so the total is 20.00 + 5.99 = 25.99.
+def test_basket_cost_adds_shipping_below_the_threshold(client):
+    create_store(client)
+    add_price(client, store_id=1, product_id=1, price="10.00")
+
+    basket = {"items": [{"product_id": 1, "quantity": 2}]}
+    response = client.post("/api/stores/basket-cost", json=basket)
+    assert response.status_code == 200
+    row = response.json()[0]
+    assert row["subtotal"] == "20.00"
+    assert row["shipping"] == "5.99"
+    assert row["total"] == "25.99"
+    assert row["has_all_products"] is True
+
+
+# Step 29: Check that delivery is free when the basket reaches exactly 50.00.
+def test_basket_cost_is_free_shipping_from_the_threshold(client):
+    create_store(client)
+    add_price(client, store_id=1, product_id=1, price="25.00")
+
+    basket = {"items": [{"product_id": 1, "quantity": 2}]}
+    row = client.post("/api/stores/basket-cost", json=basket).json()[0]
+    assert row["shipping"] == "0.00"
+    assert row["total"] == "50.00"
+
+
+# Step 30: Check that a store that does not sell every product goes last,
+# even if it is cheaper, and that it says which product is missing.
+def test_store_missing_a_product_goes_last(client):
+    create_store(client, name="Lidl", shipping_cost="0.00")
+    create_store(client, name="Carrefour")
+    # Lidl only sells product 1. Carrefour sells both.
+    add_price(client, store_id=1, product_id=1, price="1.00")
+    add_price(client, store_id=2, product_id=1, price="2.00")
+    add_price(client, store_id=2, product_id=2, price="3.00")
+
+    basket = {"items": [{"product_id": 1}, {"product_id": 2}]}
+    rows = client.post("/api/stores/basket-cost", json=basket).json()
+    assert [row["name"] for row in rows] == ["Carrefour", "Lidl"]
+    assert rows[1]["has_all_products"] is False
+    assert rows[1]["missing_product_ids"] == [2]
+
+
+# Step 31: Check that an empty basket is refused (422).
+def test_empty_basket_is_refused(client):
+    response = client.post("/api/stores/basket-cost", json={"items": []})
+    assert response.status_code == 422
