@@ -152,6 +152,7 @@ One row per price reading of a product in a store, so the rows are the price his
 | PATCH | `/api/stores/{id}` | change only the fields sent |
 | DELETE | `/api/stores/{id}` | delete a store → 204 |
 | GET | `/api/stores/competitiveness` | for each store, how often it has the lowest price |
+| POST | `/api/stores/basket-cost` | total cost of a basket in each store, shipping included |
 | POST | `/api/stores/{id}/fetch-prices` | bring in the store's prices from the sample file; `?source=ebay` uses the eBay API for the eBay store (400 for other stores, 503 without keys) |
 
 ### How `stores` talks to other modules

@@ -35,6 +35,13 @@ def competitiveness(db: Session = Depends(get_db)):
     return service.competitiveness(db)
 
 
+@router.post("/basket-cost", response_model=list[schemas.StoreBasketCost])
+def basket_cost(data: schemas.BasketIn, db: Session = Depends(get_db)):
+    # POST because the client sends a whole basket (a list of products) in the body.
+    # Like "/competitiveness", it comes before "/{store_id}".
+    return service.basket_cost(db, data.items)
+
+
 @router.get("/{store_id}", response_model=schemas.StoreOut)
 def read_store(store_id: int, db: Session = Depends(get_db)):
     store = service.get_store(db, store_id)

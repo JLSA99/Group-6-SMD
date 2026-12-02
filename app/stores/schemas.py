@@ -76,3 +76,30 @@ class FetchPricesOut(BaseModel):
     store_id: int
     prices_saved: int
     skipped_eans: list[str]
+
+
+# Step 6: One line of the basket: which product and how many.
+# quantity must be at least 1. If we don't give one, it is 1.
+class BasketItem(BaseModel):
+    product_id: int = Field(gt=0)
+    quantity: int = Field(default=1, ge=1, le=1000)
+
+
+# Step 7: The basket the client sends: a list with at least one line.
+class BasketIn(BaseModel):
+    items: list[BasketItem] = Field(min_length=1)
+
+
+# Step 8: What the API gives back for each store: how much the whole basket costs there.
+# - has_all_products: True if the store sells every product of the basket.
+# - missing_product_ids: the products the store does not sell (empty if it has them all).
+# - subtotal: the products only. shipping: the delivery price (0.00 if it is free).
+# - total: subtotal plus shipping.
+class StoreBasketCost(BaseModel):
+    store_id: int
+    name: str
+    has_all_products: bool
+    missing_product_ids: list[int]
+    subtotal: Decimal
+    shipping: Decimal
+    total: Decimal

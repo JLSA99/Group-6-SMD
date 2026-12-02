@@ -151,3 +151,62 @@ def fetch_prices(db: Session, store: models.Store, source: str = "sample"):
         prices_service.create_offer(db, offer)
         saved += 1
     return {"store_id": store.id, "prices_saved": saved, "skipped_eans": skipped}
+
+
+# Step 10: Work out the delivery price of a basket in one store.
+# If the store has a free shipping amount and the basket reaches it, delivery is free.
+# Otherwise the store charges its normal shipping cost.
+def shipping_for(store: models.Store, subtotal: Decimal):
+    """The shipping cost of an order of `subtotal` euros in this store."""
+    threshold = store.free_shipping_threshold
+    if threshold is not None and subtotal >= threshold:
+        return Decimal("0.00")
+    return store.shipping_cost
+
+
+# Step 11: Work out how much a whole basket costs in each store, with delivery.
+# 1. For each product of the basket, we ask the prices module for its prices
+#    and keep only each store's latest price, like in Step 8.
+#    We keep them in a dictionary: store id -> {product id -> price}.
+# 2. For each store, we add up price x quantity of every product it sells,
+#    and we write down the products it does not sell.
+# 3. We add the delivery price with Step 10 and get the total.
+# 4. We sort the list: stores that sell everything come first, and among them
+#    the cheapest total comes first. (False comes before True when Python sorts,
+#    so "not has_all_products" puts the complete stores on top.)
+def basket_cost(db: Session, items: list[schemas.BasketItem]):
+    """For each store: the cost of the whole basket, shipping included."""
+    now = datetime.now(timezone.utc)
+
+    prices = {}  # store id -> {product id -> latest price there}
+    for item in items:
+        offers = prices_service.list_offers(db, product_id=item.product_id)
+        for offer in prices_service.latest_per_store(offers, now):
+            prices.setdefault(offer.store_id, {})[item.product_id] = offer.price
+
+    results = []
+    for store in list_stores(db):
+        store_prices = prices.get(store.id, {})
+        subtotal = Decimal("0.00")
+        missing = []
+        for item in items:
+            price = store_prices.get(item.product_id)
+            if price is None:
+                missing.append(item.product_id)
+            else:
+                subtotal += price * item.quantity
+        shipping = shipping_for(store, subtotal)
+        results.append(
+            {
+                "store_id": store.id,
+                "name": store.name,
+                "has_all_products": not missing,
+                "missing_product_ids": missing,
+                "subtotal": subtotal,
+                "shipping": shipping,
+                "total": subtotal + shipping,
+            }
+        )
+    # Complete stores first, then the cheapest total first.
+    results.sort(key=lambda row: (not row["has_all_products"], row["total"]))
+    return results
