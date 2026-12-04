@@ -18,7 +18,6 @@ function scopedEndpoints() {
   return {
     summary: `/api/purchases/summary?user_id=${uid}&month=${month}`,
     triggered: `/api/users/alerts/triggered?user_id=${uid}`,
-    cheapest: `/api/baskets/cheapest?user_id=${uid}`,
     alerts: `/api/users/alerts?user_id=${uid}`,
     lists: `/api/baskets?user_id=${uid}`,
     purchases: `/api/purchases?user_id=${uid}`,
@@ -39,7 +38,7 @@ function parts(E) {
       checks: [
         P("GET", "/api/purchases/summary", "Home: saved this month", E.summary),
         P("GET", "/api/users/alerts/triggered", "Home: alerts today", E.triggered),
-        P("GET", "/api/baskets/cheapest", "Home: cheapest basket", E.cheapest),
+        P("POST", "/api/stores/basket-cost", "Home: cheapest store per list"),
         P("GET", "/api/users/alerts", "Home: followed prices", E.alerts),
         P("GET", "/api/products", "Search: catalogue"),
         P("GET", "/api/prices/offers", "Product: prices and history"),
@@ -71,7 +70,6 @@ function parts(E) {
       behind: "Table products (name, brand, image). Planned: EAN and category.",
       checks: [
         P("GET", "/api/products", "Catalogue"),
-        P("GET", "/api/products/search", "Best-deal search", "/api/products/search?q=a"),
       ],
       missing: ["EAN and category fields", "Normalization across stores"],
     },
@@ -92,6 +90,7 @@ function parts(E) {
       checks: [
         P("GET", "/api/stores", "Stores"),
         P("GET", "/api/stores/competitiveness", "Share of best prices"),
+        P("POST", "/api/stores/basket-cost", "Basket cost per store"),
       ],
       missing: ["Shipping costs", "Store connectors"],
     },
@@ -101,7 +100,6 @@ function parts(E) {
       behind: "Tables shopping_lists and shopping_list_items.",
       checks: [
         P("GET", "/api/baskets", "Shopping lists", E.lists),
-        P("GET", "/api/baskets/cheapest", "Cheapest basket", E.cheapest),
       ],
     },
     purchases: {
@@ -143,10 +141,10 @@ const LINKS = [
   { from: "frontend", to: "api", label: "HTTP", probe: "/health" },
   { from: "products", to: "prices", label: "normalized products", probe: "/api/products" },
   { from: "users", to: "prices", label: "best price", probe: "triggered" },
-  { from: "baskets", to: "prices", label: "prices", probe: "cheapest" },
+  { from: "baskets", to: "prices", label: "prices", probe: "/api/stores/basket-cost" },
   { from: "purchases", to: "prices", label: "average market price", probe: "summary" },
   { from: "stores", to: "prices", label: "new offers", missing: true },
-  { from: "baskets", to: "stores", label: "shipping costs", probe: "cheapest" },
+  { from: "baskets", to: "stores", label: "basket cost", probe: "/api/stores/basket-cost" },
   { from: "stores", to: "stores_ext", label: "fetches offers", missing: true },
   { from: "users", to: "baskets", label: "user_id", probe: "lists", hidden: true },
   { from: "users", to: "purchases", label: "user_id", probe: "purchases", hidden: true },
