@@ -2,7 +2,7 @@
 // Each block reads one endpoint of its owner's module. Blocks whose endpoint does not
 // exist yet say "not connected" with the owner's name, and work once it is merged.
 
-import { bigMoney, escapeHTML, getJSON, money } from "../api.js";
+import { bigMoney, escapeHTML, getJSON, money, postJSON } from "../api.js";
 import { OWNERS, currentUser, emptyState, errorState, fill, icon, mountShell, notConnected, skeleton } from "../shell.js";
 import { changeHTML, priceSummary, sparkline } from "../prices.js";
 import { productImage } from "../media.js";
@@ -112,27 +112,37 @@ async function triggered() {
   });
 }
 
-// 3. Cheapest way to buy my lists (baskets module, Susana).
-//    Expected: GET /api/baskets/cheapest?user_id=
-//    -> [{ list_id, list_name, items, one_store: { store, total }, split: { stores: [..], total, shipping } }]
+// 3. Cheapest store for each of my lists (baskets + stores).
+//    GET /api/baskets?user_id= gives the lists (Susana); each list's items go to
+//    POST /api/stores/basket-cost (Sara), which returns the stores sorted:
+//    fewest missing products first, then the cheapest total incl. shipping.
 async function basket() {
   const box = $("basket");
-  if (!user) return (box.innerHTML = hint("The cheapest way to buy each of your lists shows up here."));
-  const r = await getJSON(`/api/baskets/cheapest?user_id=${user.id}`);
-  fill(box, r, {
-    what: "Cheapest basket",
+  if (!user) return (box.innerHTML = hint("The cheapest store for each of your lists shows up here."));
+  const lists = await getJSON(`/api/baskets?user_id=${user.id}`);
+  fill(box, lists, {
+    what: "Shopping lists",
     owner: OWNERS.susana,
     empty: emptyState("No lists yet.", '<a class="btn" href="/lists">New list</a>'),
-    render: (rows) => {
-      box.innerHTML = rows
-        .slice(0, 2)
-        .map((b) => {
-          const saves = Number(b.one_store.total) - Number(b.split.total);
-          const splitWins = saves > 0;
-          return `<a class="pg-row fade-in" href="/lists"><div class="ico" aria-hidden="true">${icon(splitWins ? "split" : "stores")}</div>
-            <div class="pg-row-main"><div class="t">${escapeHTML(b.list_name)}</div>
-            <div class="s">${splitWins ? `Split: ${b.split.stores.map(escapeHTML).join(" + ")}` : `All at ${escapeHTML(b.one_store.store)}`}, incl. shipping</div></div>
-            <div class="pg-row-end ${splitWins ? "down" : ""}">${money(splitWins ? b.split.total : b.one_store.total)}${splitWins ? `<div class="s">saves ${money(saves)}</div>` : ""}</div></a>`;
+    render: async (rows) => {
+      const withItems = rows.filter((l) => l.items.length > 0).slice(0, 2);
+      if (withItems.length === 0) return (box.innerHTML = emptyState("Your lists have no products yet.", '<a class="btn" href="/lists">Open lists</a>'));
+      const costs = await Promise.all(
+        withItems.map((l) => postJSON("/api/stores/basket-cost", { items: l.items.map(({ product_id, quantity }) => ({ product_id, quantity })) })),
+      );
+      if (costs.every((c) => c.state === "off")) return (box.innerHTML = notConnected("Basket cost", OWNERS.sara));
+      box.innerHTML = withItems
+        .map((l, i) => {
+          const c = costs[i];
+          const best = c.state === "data" ? c.data[0] : null;
+          const line = !best
+            ? "No store price yet"
+            : best.has_all_products
+              ? `All at ${escapeHTML(best.name)}, incl. shipping`
+              : `${escapeHTML(best.name)}, missing ${best.missing_product_ids.length}`;
+          return `<a class="pg-row fade-in" href="/lists"><div class="ico" aria-hidden="true">${icon("stores")}</div>
+            <div class="pg-row-main"><div class="t">${escapeHTML(l.name)}</div><div class="s">${line}</div></div>
+            <div class="pg-row-end">${best ? money(best.total) : "–"}</div></a>`;
         })
         .join("");
     },
