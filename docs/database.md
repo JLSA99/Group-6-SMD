@@ -279,6 +279,64 @@ Rules:
 `app/purchases/prices_client.py`), never through its table. It asks once per product. The
 address is the `API_BASE_URL` setting, as in `users`.
 
+## Module `baskets` (Susana P.)
+
+### shopping_lists
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| id | integer | yes | primary key |
+| user_id | integer | yes | id of a user in the `users` module (no foreign key) |
+| name | text (100) | yes | 1 to 100 characters; spaces around it are removed |
+| created_at | timestamptz | yes | UTC |
+
+### shopping_list_items
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| id | integer | yes | primary key |
+| shopping_list_id | integer | yes | foreign key to `shopping_lists.id` (same module); deleting a list deletes its items |
+| product_id | integer | yes | id of a product in the `products` module (no foreign key) |
+| quantity | integer | yes | 1 to 1000; 1 if not sent |
+
+Rules:
+
+- Reading, changing or deleting one list needs the `user_id`, and only finds that user's
+  lists. A list of another user is a 404, as if it did not exist.
+- A PATCH with `items` replaces all the items of the list.
+- The user and the products are not checked: they are plain ids of other modules.
+
+### Endpoints
+
+| Method | Route | What it does |
+|---|---|---|
+| POST | `/api/baskets` | create a list, with its items or empty → 201 |
+| GET | `/api/baskets?user_id=` | the lists, oldest first; `user_id` is optional |
+| GET | `/api/baskets/{id}?user_id=` | one list, 404 if unknown or not the user's |
+| PATCH | `/api/baskets/{id}?user_id=` | change the `name` and/or replace the `items` |
+| DELETE | `/api/baskets/{id}?user_id=` | delete a list and its items → 204 |
+| GET | `/api/baskets/{id}/cheapest?user_id=` | the cheapest basket of the list (below) |
+
+### Cheapest basket
+
+- **One store:** the cheapest total among the stores that sell every product of the list,
+  shipping included.
+- **Split:** each product bought where it is cheapest; every store used charges its own
+  shipping.
+- Shipping in a store is its `shipping_cost`, or `0.00` when that store's subtotal reaches its
+  `free_shipping_threshold`.
+- `best` is the cheaper option (`one_store` wins a tie: one delivery is simpler), and
+  `savings` is how much it saves compared to the other one.
+- Products that no store sells are listed in `unavailable_product_ids` and left out of both.
+- If `prices` or `stores` cannot be reached, the answer is 503.
+
+### How `baskets` talks to other modules
+
+`baskets` asks `prices` for each product's prices through its API,
+`GET /api/prices/offers?product_id=` (the latest reading of each store counts), and `stores`
+for the shipping rules, `GET /api/stores` (`app/baskets/clients.py`), never through their
+tables. The address is the `API_BASE_URL` setting, as in `users` and `purchases`.
+
 ## Sample data (Sara F.)
 
 To try the app with data, run this once on an empty database:

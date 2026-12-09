@@ -5,6 +5,15 @@ NEW_LIST = {
 }
 
 
+def create(client, **changes):
+    response = client.post("/api/baskets", json={**NEW_LIST, **changes})
+    assert response.status_code == 201
+    return response.json()
+
+
+# ---------- Create and list ----------
+
+
 def test_create_list_with_items(client):
     response = client.post("/api/baskets", json=NEW_LIST)
     assert response.status_code == 201
@@ -26,3 +35,69 @@ def test_list_is_read_back_from_the_database(client):
 def test_quantity_must_be_positive(client):
     bad = {"user_id": 1, "name": "x", "items": [{"product_id": 1, "quantity": 0}]}
     assert client.post("/api/baskets", json=bad).status_code == 422
+
+
+def test_a_name_of_only_spaces_is_refused(client):
+    response = client.post("/api/baskets", json={"user_id": 1, "name": "   "})
+    assert response.status_code == 422
+
+
+# ---------- One list: read, change, delete ----------
+
+
+def test_read_one_list(client):
+    created = create(client)
+    response = client.get(f"/api/baskets/{created['id']}?user_id=1")
+    assert response.status_code == 200
+    assert response.json()["name"] == "Christmas gifts"
+
+
+def test_a_list_of_another_user_is_not_found(client):
+    created = create(client)
+    response = client.get(f"/api/baskets/{created['id']}?user_id=2")
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Shopping list not found"
+
+
+def test_unknown_list_is_not_found(client):
+    assert client.get("/api/baskets/999?user_id=1").status_code == 404
+
+
+def test_patch_changes_only_the_name(client):
+    created = create(client)
+    response = client.patch(f"/api/baskets/{created['id']}?user_id=1", json={"name": "Gifts"})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["name"] == "Gifts"
+    assert len(body["items"]) == 2  # the items did not change
+
+
+def test_patch_items_replaces_all_the_items(client):
+    created = create(client)
+    new_items = {"items": [{"product_id": 5, "quantity": 3}]}
+    response = client.patch(f"/api/baskets/{created['id']}?user_id=1", json=new_items)
+    assert response.status_code == 200
+    assert [(i["product_id"], i["quantity"]) for i in response.json()["items"]] == [(5, 3)]
+    # The change is in the database, not only in the answer.
+    stored = client.get(f"/api/baskets/{created['id']}?user_id=1").json()
+    assert [i["product_id"] for i in stored["items"]] == [5]
+
+
+def test_patch_of_another_user_is_not_found(client):
+    created = create(client)
+    response = client.patch(f"/api/baskets/{created['id']}?user_id=2", json={"name": "Mine"})
+    assert response.status_code == 404
+
+
+def test_delete_a_list(client):
+    created = create(client)
+    response = client.delete(f"/api/baskets/{created['id']}?user_id=1")
+    assert response.status_code == 204
+    assert client.get(f"/api/baskets/{created['id']}?user_id=1").status_code == 404
+    assert client.get("/api/baskets?user_id=1").json() == []
+
+
+def test_delete_of_another_user_is_not_found(client):
+    created = create(client)
+    assert client.delete(f"/api/baskets/{created['id']}?user_id=2").status_code == 404
+    assert client.get(f"/api/baskets/{created['id']}?user_id=1").status_code == 200
