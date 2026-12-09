@@ -3,7 +3,7 @@
 // each module's endpoints are probed, so the map shows what is connected today and
 // what is still missing. Selecting a part explains where its data comes from, below the map.
 
-import { escapeHTML, getJSON } from "./api.js";
+import { escapeHTML, getJSON, requestHeaders } from "./api.js";
 import { currentUser, icon, svg } from "./shell.js";
 
 // ---------- what the README plans ----------
@@ -270,10 +270,12 @@ function rectOf(L, id, hub) {
 
 // ---------- live checks ----------
 // A route exists unless FastAPI answers its own 404 {"detail": "Not Found"}.
+// The probe sends the login token like every other call (requestHeaders), so a signed-in
+// visitor sees their personal routes answer normally.
 async function probe(path) {
   let res;
   try {
-    res = await fetch(path);
+    res = await fetch(path, { headers: requestHeaders(false) });
   } catch {
     return "error";
   }
@@ -282,7 +284,8 @@ async function probe(path) {
     return body?.detail === "Not Found" ? "missing" : "connected";
   }
   // 405: the route exists for another method (e.g. POST /api/users/login). 422: a parameter is missing.
-  if (res.ok || res.status === 405 || res.status === 422) return "connected";
+  // 401 / 403: the route exists and is protected by the login token (signed out, or another user's data).
+  if (res.ok || [401, 403, 405, 422].includes(res.status)) return "connected";
   return "error";
 }
 
