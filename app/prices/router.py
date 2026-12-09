@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.prices import schemas, service
+from app.prices import clients, schemas, service
 
 router = APIRouter(prefix="/api/prices", tags=["prices"])
 
@@ -12,10 +12,30 @@ NO_PRICES = "This product has no prices yet"
 NO_OFFER = "Price offer not found"
 
 
+def exists_lookups():
+    """How prices asks products and stores if an item exists. Tests replace it with fakes."""
+    return {"product": clients.product_exists, "store": clients.store_exists}
+
+
 @router.post("/offers", response_model=schemas.PriceOfferOut, status_code=201)
-def create_offer(offer: schemas.PriceOfferCreate, db: Session = Depends(get_db)):
-    # TODO: once the products and stores modules are merged, check through
-    # their API that the product and the store exist (404 if not).
+def create_offer(
+    offer: schemas.PriceOfferCreate,
+    db: Session = Depends(get_db),
+    exists=Depends(exists_lookups),
+):
+    # A price needs an existing product and an existing store. Only their own modules
+    # can tell, so prices asks them through their API (404 if not, 503 if they do not answer).
+    try:
+        product_found = exists["product"](offer.product_id)
+        store_found = exists["store"](offer.store_id)
+    except clients.LookupUnavailable as error:
+        raise HTTPException(
+            status_code=503, detail="Products or stores are not available right now"
+        ) from error
+    if not product_found:
+        raise HTTPException(status_code=404, detail="Product not found")
+    if not store_found:
+        raise HTTPException(status_code=404, detail="Store not found")
     return service.create_offer(db, offer)
 
 
