@@ -160,3 +160,74 @@ def test_stats_days_must_be_between_1_and_365(client):
 def test_stats_of_a_product_without_prices_is_404(client):
     response = client.get("/api/prices/offers/stats", params={"product_id": 99})
     assert response.status_code == 404
+
+
+# ---------- One offer: read, correct, delete ----------
+
+
+def test_read_one_offer(client):
+    offer = create_offer(client)
+    response = client.get(f"/api/prices/offers/{offer['id']}")
+    assert response.status_code == 200
+    assert response.json() == offer
+
+
+def test_read_missing_offer_is_404(client):
+    response = client.get("/api/prices/offers/999")
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Price offer not found"}
+
+
+def test_update_changes_only_the_fields_sent(client):
+    offer = create_offer(client, url="https://shop.example/a")
+    response = client.patch(f"/api/prices/offers/{offer['id']}", json={"price": "1.79"})
+    assert response.status_code == 200
+    updated = response.json()
+    assert updated["price"] == "1.79"
+    assert updated["url"] == "https://shop.example/a"
+    assert updated["product_id"] == offer["product_id"]
+    assert updated["observed_at"] == offer["observed_at"]
+
+
+def test_update_uppercases_currency_and_can_remove_the_link(client):
+    offer = create_offer(client, url="https://shop.example/a")
+    response = client.patch(
+        f"/api/prices/offers/{offer['id']}", json={"currency": "usd", "url": None}
+    )
+    assert response.status_code == 200
+    assert response.json()["currency"] == "USD"
+    assert response.json()["url"] is None
+
+
+def test_update_refuses_bad_values(client):
+    offer = create_offer(client)
+    path = f"/api/prices/offers/{offer['id']}"
+    assert client.patch(path, json={"price": "0"}).status_code == 422
+    assert client.patch(path, json={"price": None}).status_code == 422
+    assert client.patch(path, json={"observed_at": days_ago(-1)}).status_code == 422
+    # The reading was not changed.
+    assert client.get(path).json()["price"] == "1.99"
+
+
+def test_update_missing_offer_is_404(client):
+    response = client.patch("/api/prices/offers/999", json={"price": "1.00"})
+    assert response.status_code == 404
+
+
+def test_delete_removes_the_offer(client):
+    offer = create_offer(client)
+    response = client.delete(f"/api/prices/offers/{offer['id']}")
+    assert response.status_code == 204
+    assert client.get(f"/api/prices/offers/{offer['id']}").status_code == 404
+    assert client.delete(f"/api/prices/offers/{offer['id']}").status_code == 404
+
+
+def test_lowest_price_follows_a_correction(client):
+    cheap = create_offer(client, store_id=1, price="1.00")
+    create_offer(client, store_id=2, price="2.00")
+    client.patch(f"/api/prices/offers/{cheap['id']}", json={"price": "3.00"})
+    lowest = client.get("/api/prices/offers/lowest", params={"product_id": 1}).json()
+    assert lowest["price"] == "2.00"
+    client.delete(f"/api/prices/offers/{cheap['id']}")
+    stats = client.get("/api/prices/offers/stats", params={"product_id": 1}).json()
+    assert stats["offers_count"] == 1

@@ -9,6 +9,7 @@ from app.prices import schemas, service
 router = APIRouter(prefix="/api/prices", tags=["prices"])
 
 NO_PRICES = "This product has no prices yet"
+NO_OFFER = "Price offer not found"
 
 
 @router.post("/offers", response_model=schemas.PriceOfferOut, status_code=201)
@@ -49,3 +50,30 @@ def price_stats(
     if stats is None:
         raise HTTPException(status_code=404, detail=NO_PRICES)
     return stats
+
+
+# ---------- One offer: read, correct, delete ----------
+# ":int" so that "lowest" and "stats" above are never read as an offer id.
+
+
+def offer_or_404(db, offer_id):
+    offer = service.get_offer(db, offer_id)
+    if offer is None:
+        raise HTTPException(status_code=404, detail=NO_OFFER)
+    return offer
+
+
+@router.get("/offers/{offer_id:int}", response_model=schemas.PriceOfferOut)
+def read_offer(offer_id: int, db: Session = Depends(get_db)):
+    return offer_or_404(db, offer_id)
+
+
+@router.patch("/offers/{offer_id:int}", response_model=schemas.PriceOfferOut)
+def update_offer(offer_id: int, data: schemas.PriceOfferUpdate, db: Session = Depends(get_db)):
+    # For example {"price": "1.79"} to correct a price that was read wrong.
+    return service.update_offer(db, offer_or_404(db, offer_id), data)
+
+
+@router.delete("/offers/{offer_id:int}", status_code=204)
+def delete_offer(offer_id: int, db: Session = Depends(get_db)):
+    service.delete_offer(db, offer_or_404(db, offer_id))

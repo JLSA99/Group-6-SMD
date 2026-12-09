@@ -50,6 +50,29 @@ def list_offers(db: Session, product_id=None, store_id=None):
     return query.order_by(models.PriceOffer.observed_at, models.PriceOffer.id).all()
 
 
+def get_offer(db: Session, offer_id):
+    """One reading by its id, or None if it does not exist."""
+    return db.get(models.PriceOffer, offer_id)
+
+
+def update_offer(db: Session, offer: models.PriceOffer, data: schemas.PriceOfferUpdate):
+    """Correct a reading: change only the fields the client sent."""
+    changes = data.model_dump(exclude_unset=True)
+    if "currency" in changes:
+        changes["currency"] = changes["currency"].upper()
+    for field, value in changes.items():
+        setattr(offer, field, value)
+    db.commit()
+    db.refresh(offer)
+    return offer
+
+
+def delete_offer(db: Session, offer: models.PriceOffer):
+    """Remove a wrong reading. The lowest price and the stats no longer count it."""
+    db.delete(offer)
+    db.commit()
+
+
 # ---------- Lowest price ----------
 
 
