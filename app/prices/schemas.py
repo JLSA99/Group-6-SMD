@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Annotated
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
 
 def as_utc(value):
@@ -44,6 +44,27 @@ class PriceOfferCreate(BaseModel):
     # The stores module sends it when it reads prices, and sample data uses it
     # to fill in the price history.
     observed_at: Annotated[UtcDatetime | None, AfterValidator(not_in_the_future)] = None
+
+
+class PriceOfferUpdate(BaseModel):
+    """A correction of one reading: only the fields sent change.
+
+    product_id and store_id cannot change: a reading of another product or store
+    is a new offer (POST), not a correction of this one.
+    """
+
+    price: Decimal | None = Field(default=None, gt=0, max_digits=12, decimal_places=2)
+    currency: str | None = Field(default=None, min_length=3, max_length=3)
+    url: str | None = Field(default=None, max_length=500)  # null removes the link
+    observed_at: Annotated[UtcDatetime | None, AfterValidator(not_in_the_future)] = None
+
+    @model_validator(mode="after")
+    def required_fields_are_not_emptied(self):
+        # Sent as null, these would leave the reading without a price, currency or date.
+        for field in ("price", "currency", "observed_at"):
+            if field in self.model_fields_set and getattr(self, field) is None:
+                raise ValueError(f"{field} cannot be empty")
+        return self
 
 
 class PriceOfferOut(BaseModel):

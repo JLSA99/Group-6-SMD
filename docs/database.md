@@ -162,6 +162,9 @@ One row per price reading of a product in a store, so the rows are the price his
 | `GET /api/prices/offers?product_id=&store_id=` | price history, oldest first; both filters optional |
 | `GET /api/prices/offers/lowest?product_id=` | current lowest price over all stores; 404 if the product has no prices |
 | `GET /api/prices/offers/stats?product_id=&days=30` | current lowest, min, max, average and change in % over the last days (1 to 365); 404 if none |
+| `GET /api/prices/offers/{id}` | one reading; 404 if it does not exist |
+| `PATCH /api/prices/offers/{id}` | correct a reading (price, currency, url, observed_at); only the fields sent change; product and store stay |
+| `DELETE /api/prices/offers/{id}` | remove a wrong reading (204); the lowest price and stats stop counting it |
 
 ## Module `stores` (Sara F.)
 
