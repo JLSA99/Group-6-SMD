@@ -1,5 +1,8 @@
 """The frontend shell serves every page and its static files."""
 
+import re
+from pathlib import Path
+
 import pytest
 
 from app.frontend.router import PAGES
@@ -56,8 +59,17 @@ def test_slot_file_exists(client, slot):
     assert client.get(f"/static/js/slots/{slot}").status_code == 200
 
 
-def test_unknown_product_id_is_404(client):
-    assert client.get("/product/0").status_code == 404
+@pytest.mark.parametrize("product_id", ["0", "007", "+7", "abc"])
+def test_unknown_product_id_is_404(client, product_id):
+    assert client.get(f"/product/{product_id}").status_code == 404
+
+
+# The web container (nginx) serves the same pages: nginx.conf must list every page.
+def test_nginx_serves_every_page():
+    conf = (Path(__file__).parents[2] / "app" / "frontend" / "nginx.conf").read_text()
+    pages = re.search(r"location ~ \^/\((.+?)\)/\?\$", conf).group(1).split("|")
+    assert "location = / {" in conf
+    assert sorted(pages) == sorted(path.lstrip("/") for path in PAGES if path != "/")
 
 
 def test_api_routes_still_win(client):

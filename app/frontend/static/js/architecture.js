@@ -280,8 +280,12 @@ async function probe(path) {
     return "error";
   }
   if (res.status === 404) {
+    // FastAPI's own 404 means the route is missing; another JSON 404 ("User not found") is a
+    // real answer. A 404 without a JSON detail is not our API at all (for example the web
+    // container's nginx when API_BASE is wrong), so it is an error, never "connected".
     const body = await res.json().catch(() => null);
-    return body?.detail === "Not Found" ? "missing" : "connected";
+    if (typeof body?.detail !== "string") return "error";
+    return body.detail === "Not Found" ? "missing" : "connected";
   }
   // 405: the route exists for another method (e.g. POST /api/users/login). 422: a parameter is missing.
   // 401 / 403: the route exists and is protected by the login token (signed out, or another user's data).

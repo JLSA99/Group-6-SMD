@@ -12,6 +12,7 @@ To add a page for your module: add a script in static/js/pages/ and its address 
 here, to PAGES in static/js/main.js and to the page list in nginx.conf.
 """
 
+import re
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
@@ -48,8 +49,13 @@ for path in PAGES:
     router.add_api_route(path, render, methods=["GET"], response_class=HTMLResponse)
 
 
+# Product ids as the app writes them: 1, 2, 3... (not 0, 007 or +7). The same rule as
+# main.js and nginx.conf, so every mode shows the same page for the same address.
+PRODUCT_ID = re.compile(r"[1-9][0-9]*")
+
+
 @router.get("/product/{product_id}", response_class=HTMLResponse)
-def product_page(product_id: int) -> HTMLResponse:
-    if product_id < 1:
+def product_page(product_id: str) -> HTMLResponse:
+    if not PRODUCT_ID.fullmatch(product_id):
         raise HTTPException(status_code=404, detail="Product not found")
     return render()
