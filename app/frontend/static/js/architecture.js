@@ -3,7 +3,7 @@
 // each module's endpoints are probed, so the map shows what is connected today and
 // what is still missing. Selecting a part explains where its data comes from, below the map.
 
-import { escapeHTML, getJSON, requestHeaders } from "./api.js";
+import { apiUrl, escapeHTML, getJSON, requestHeaders } from "./api.js";
 import { currentUser, icon, svg } from "./shell.js";
 
 // ---------- what the README plans ----------
@@ -275,7 +275,7 @@ function rectOf(L, id, hub) {
 async function probe(path) {
   let res;
   try {
-    res = await fetch(path, { headers: requestHeaders(false) });
+    res = await fetch(apiUrl(path), { headers: requestHeaders(false) });
   } catch {
     return "error";
   }

@@ -10,7 +10,22 @@ def test_page_is_served(client, path):
     response = client.get(path)
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/html")
-    assert '<script type="module" src="/static/js/pages/' in response.text
+    assert '<script src="/static/js/config.js"></script>' in response.text
+    assert '<script type="module" src="/static/js/main.js"></script>' in response.text
+
+
+# main.js picks the page script from the address: it must know the same pages as the router.
+def test_main_js_knows_every_page(client):
+    script = client.get("/static/js/main.js").text
+    for path, page in PAGES.items():
+        assert f'"{path}": "{page}"' in script
+
+
+# config.js says where the API is; "" = the same address, as when FastAPI serves the pages.
+def test_config_js_defaults_to_same_address(client):
+    response = client.get("/static/js/config.js")
+    assert response.status_code == 200
+    assert 'window.API_BASE = "";' in response.text
 
 
 @pytest.mark.parametrize("page", [*PAGES.values(), "product"])
