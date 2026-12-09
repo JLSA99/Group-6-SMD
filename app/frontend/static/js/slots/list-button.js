@@ -1,9 +1,79 @@
 // Slot: the "Add to list" button on the product page. Owner: Susana P. (baskets).
 // The product page calls openAddToList(product) when the button is clicked.
+//   product: { id, name, ... }
+// Adds the product to one of my lists (PATCH /api/baskets/{id} with all its items),
+// or creates a new list with it (POST /api/baskets).
 
-import { OWNERS, comingSoonSheet } from "../shell.js";
+import { escapeHTML, getJSON, patchJSON, postJSON } from "../api.js";
+import { closeSheet, currentUser, openSheet, signUpState, toast } from "../shell.js";
 
-export function openAddToList(product) {
-  void product;
-  comingSoonSheet({ title: "Add to list", owner: OWNERS.susana, file: "list-button.js", uses: ["POST /api/baskets"] });
+const NEW = "new"; // value of the "New list" option
+
+export async function openAddToList(product) {
+  const user = currentUser();
+  if (!user) return openSheet("Add to list", signUpState("Sign up to build shopping lists."));
+
+  const result = await getJSON(`/api/baskets?user_id=${user.id}`);
+  if (result.state === "off" || result.state === "error")
+    return openSheet("Add to list", `<p>${escapeHTML(result.message || "Lists are not connected yet.")}</p>`);
+  const lists = result.state === "data" ? result.data : [];
+
+  const options = lists
+    .map((l) => `<option value="${l.id}">${escapeHTML(l.name)} (${l.items.length})</option>`)
+    .join("");
+  const sheet = openSheet(
+    "Add to list",
+    `<form class="form" id="add-to-list" novalidate>
+      <div class="field"><label>Product</label><div class="t">${escapeHTML(product.name)}</div></div>
+      <div class="field"><label for="al-list">List</label>
+        <select id="al-list">${options}<option value="${NEW}">New list…</option></select></div>
+      <div class="field" id="al-name-field"><label for="al-name">Name of the new list</label>
+        <input id="al-name" maxlength="100" placeholder="Christmas gifts"></div>
+      <div class="field"><label for="al-qty">Quantity</label>
+        <input id="al-qty" type="number" min="1" max="1000" step="1" value="1"></div>
+      <div class="form-msg" id="al-msg" role="alert"></div>
+      <div class="btn-row"><button class="btn primary" type="submit">Add to list</button></div>
+    </form>`,
+  );
+
+  const $ = (id) => sheet.querySelector(`#${id}`);
+  // The name box is only needed for a new list.
+  const toggleName = () => ($("al-name-field").style.display = $("al-list").value === NEW ? "" : "none");
+  $("al-list").addEventListener("change", toggleName);
+  toggleName();
+
+  const fail = (text) => {
+    $("al-msg").textContent = text;
+    $("al-msg").className = "form-msg err";
+  };
+
+  $("add-to-list").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const quantity = Number($("al-qty").value);
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 1000) return fail("Quantity is 1 to 1000.");
+
+    let saved;
+    if ($("al-list").value === NEW) {
+      const name = $("al-name").value.trim();
+      if (!name) return fail("Give the new list a name.");
+      saved = await postJSON("/api/baskets", {
+        user_id: user.id,
+        name,
+        items: [{ product_id: product.id, quantity }],
+      });
+    } else {
+      const list = lists.find((l) => l.id === Number($("al-list").value));
+      // The PATCH replaces all the items, so send the old ones plus this product.
+      // If the product is already in the list, the quantities add up.
+      const items = list.items.map(({ product_id, quantity: q }) => ({ product_id, quantity: q }));
+      const existing = items.find((i) => i.product_id === product.id);
+      if (existing) existing.quantity = Math.min(existing.quantity + quantity, 1000);
+      else items.push({ product_id: product.id, quantity });
+      saved = await patchJSON(`/api/baskets/${list.id}?user_id=${user.id}`, { items });
+    }
+
+    if (saved.state !== "data") return fail(saved.message || "Could not save the list.");
+    toast(`Added to ${saved.data.name}`);
+    closeSheet();
+  });
 }
