@@ -22,6 +22,17 @@ API_BASE_URL = os.getenv("API_BASE_URL", "http://127.0.0.1:8000")
 # it out of GitHub. If it changes, every signed-in user has to sign in again.
 SECRET_KEY = os.getenv("SECRET_KEY", "dev-only-secret-change-me-in-production")
 
+# Addresses of web pages that may call this API from another address (CORS), separated by
+# commas. Needed only when the pages run apart from the API (the nginx web container):
+# the default is that container on a laptop. In Azure put the address of the web app, for
+# example CORS_ORIGINS=https://<web-app>.azurecontainerapps.io. When FastAPI serves the pages
+# itself (same address), the browser does not use this at all.
+CORS_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv("CORS_ORIGINS", "http://localhost:8080").split(",")
+    if origin.strip()
+]
+
 # Keys of the eBay Browse API, for the live prices of the stores module (Sara F.).
 # They are empty on purpose: we never write keys in the code or on GitHub.
 # Anyone can get them for free at https://developer.ebay.com (Developers Program,
