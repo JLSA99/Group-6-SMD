@@ -2,7 +2,7 @@
 // Uses the users API: POST /api/users, POST /api/users/login, GET / PATCH / DELETE /api/users/{id}.
 // After sign-up or login it calls setUser(user) from shell.js, so every page knows the user_id.
 
-import { escapeHTML, getJSON } from "../api.js";
+import { escapeHTML, getJSON, setToken } from "../api.js";
 import { OWNERS, currentUser, initials, mountShell, pageHead, setTheme, setUser, storedTheme, toast } from "../shell.js";
 import { send } from "../slots/alert-button.js";
 
@@ -184,6 +184,7 @@ async function submit(form, path, body, welcome) {
     else setMessage(form, r.message, "err");
     return;
   }
+  setToken(r.data.token);
   setUser(r.data);
   toast(`${welcome}, ${r.data.name}`);
   location.assign(nextPage());

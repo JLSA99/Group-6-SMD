@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 
+from app.security import create_token
 from app.users.schemas import as_utc
 from app.users.service import check_password, hash_password
 
@@ -9,7 +10,9 @@ NEW_USER = {"email": "Ana@Example.com", "name": "Ana", "password": "secret123"}
 def create_user(client):
     response = client.post("/api/users", json=NEW_USER)
     assert response.status_code == 201
-    return response.json()
+    user = response.json()
+    client.headers["Authorization"] = f"Bearer {user['token']}"  # act as this user
+    return user
 
 
 # ---------- Passwords ----------
@@ -78,6 +81,8 @@ def test_create_alert_returns_money_as_string(client):
 
 
 def test_alert_needs_an_existing_user(client):
+    # A valid token of a user that does not exist (for example a deleted account).
+    client.headers["Authorization"] = f"Bearer {create_token(99)}"
     alert = {"user_id": 99, "product_id": 7, "target_price": "10.00"}
     response = client.post("/api/users/alerts", json=alert)
     assert response.status_code == 404
@@ -95,13 +100,17 @@ def test_list_alerts_filtered_by_user(client):
     other = client.post(
         "/api/users", json={"email": "bob@example.com", "name": "Bob", "password": "secret123"}
     ).json()
+    mine = {"Authorization": f"Bearer {user['token']}"}
+    theirs = {"Authorization": f"Bearer {other['token']}"}
     client.post(
         "/api/users/alerts",
         json={"user_id": user["id"], "product_id": 1, "target_price": "50.00"},
+        headers=mine,
     )
     client.post(
         "/api/users/alerts",
         json={"user_id": other["id"], "product_id": 2, "target_price": "60.00"},
+        headers=theirs,
     )
 
     response = client.get(f"/api/users/alerts?user_id={user['id']}")

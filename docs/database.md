@@ -58,6 +58,7 @@ existing ones: in development, delete `shopping_detective.db` after changing a t
 Rules:
 
 - A user's email is unique (409 if repeated, also when changing it).
+- Everything except sign-up and login needs the token (401 without it) and only gives access to the signed-in user's own data (403; another user's alert is a 404). See "Who is asking" below.
 - An alert needs an existing user (404) and an existing product (404, checked with `products`; 503 if `products` cannot be reached). Deleting a user also deletes their alerts.
 - To follow another product, create a new alert: an alert's `product_id` does not change.
 - An alert is **triggered** when the current lowest price of its product (from `prices`) is
@@ -67,9 +68,9 @@ Rules:
 
 | Method | Route | What it does |
 |---|---|---|
-| POST | `/api/users` | sign up a user (email, name, password) → 201, 409 if the email exists |
-| GET | `/api/users` | list users |
-| POST | `/api/users/login` | log in with email and password → the user, 401 if either is wrong |
+| POST | `/api/users` | sign up a user (email, name, password) → 201 with the user and their `token`, 409 if the email exists |
+| GET | `/api/users` | the signed-in user (nobody can list the others) |
+| POST | `/api/users/login` | log in with email and password → the user and a new `token`, 401 if either is wrong |
 | GET | `/api/users/{id}` | one user, 404 if unknown |
 | PATCH | `/api/users/{id}` | change name, email or password (only the fields sent) |
 | DELETE | `/api/users/{id}` | delete a user and their alerts → 204 |
@@ -94,6 +95,37 @@ app itself), so it works locally and in Docker without changes.
 
 To check that the product of a new alert exists, `users` asks `products` through its API,
 `GET /api/products/{id}` (`app/users/products_client.py`).
+
+### Who is asking: the login token (`app/security.py`)
+
+Every personal record has a `user_id`, and nobody should read or change another user's.
+Sign-up (`POST /api/users`) and login (`POST /api/users/login`) return the user **plus a
+`token`**. The browser keeps it and `api.js` sends it in every request:
+`Authorization: Bearer <token>`. The token holds the user id and an expiry date (7 days), signed
+with the `SECRET_KEY` setting, so it cannot be changed. Only the standard library is used.
+
+Every module with personal data protects its own routes with two things from `app/security.py`
+(shared code, like `app/database.py`; modules still never import each other):
+
+```python
+from app.security import check_user, current_user_id
+
+
+@router.get("")
+def list_things(user_id: int, me: int = Depends(current_user_id), db=Depends(get_db)):
+    check_user(me, user_id)  # 403 "This is not your data" if user_id is not me
+    return service.list_things(db, user_id)
+```
+
+- No token, or a wrong or expired one: **401** `Sign in first`.
+- Asking for the data of another user: **403** `This is not your data`.
+- A record found by its own id (`/alerts/{id}`) that belongs to someone else: **404**, as if it
+  did not exist, so ids cannot be guessed.
+- When the `user_id` comes in the body (`POST`), compare it with `me` before saving.
+- Public data (products, stores, prices) needs no token.
+
+In production set your own long random `SECRET_KEY` (see `docker-compose.yml`); the default is
+only for development. If the key changes, everyone signs in again.
 
 ### Pages
 

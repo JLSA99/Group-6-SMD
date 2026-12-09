@@ -1,12 +1,27 @@
 """Login, and reading, changing and deleting one user or one price alert."""
 
+from app.security import create_token
+
 ANA = {"email": "ana@example.com", "name": "Ana", "password": "secret123"}
 
 
+def act_as(client, token):
+    client.headers["Authorization"] = f"Bearer {token}"
+
+
 def create_user(client, **changes):
+    """Sign up a user and act as them from now on. Returns the user without the token."""
     response = client.post("/api/users", json={**ANA, **changes})
     assert response.status_code == 201
-    return response.json()
+    user = response.json()
+    act_as(client, user.pop("token"))
+    return user
+
+
+def sign_in(client, email):
+    """Act as an existing user, logging in like the app does."""
+    response = client.post("/api/users/login", json={"email": email, "password": "secret123"})
+    act_as(client, response.json()["token"])
 
 
 def create_alert(client, user_id, product_id=1, target_price="5.00"):
@@ -25,7 +40,7 @@ def test_login_returns_the_user_without_the_password(client):
         "/api/users/login", json={"email": "ANA@example.com", "password": "secret123"}
     )
     assert response.status_code == 200
-    assert response.json() == user
+    assert {k: v for k, v in response.json().items() if k != "token"} == user
     assert "password" not in response.text
 
 
@@ -49,10 +64,11 @@ def test_read_one_user(client):
     user = create_user(client)
     response = client.get(f"/api/users/{user['id']}")
     assert response.status_code == 200
-    assert response.json() == user
+    assert {k: v for k, v in response.json().items() if k != "token"} == user
 
 
 def test_read_an_unknown_user_is_404(client):
+    act_as(client, create_token(99))
     response = client.get("/api/users/99")
     assert response.status_code == 404
     assert response.json() == {"detail": "User not found"}
@@ -96,27 +112,33 @@ def test_update_checks_the_fields(client):
 
 
 def test_update_an_unknown_user_is_404(client):
+    act_as(client, create_token(99))
     assert client.patch("/api/users/99", json={"name": "X"}).status_code == 404
 
 
 def test_delete_a_user_also_deletes_their_alerts(client):
     ana = create_user(client)
-    bob = create_user(client, email="bob@example.com", name="Bob")
     create_alert(client, ana["id"])
+    bob = create_user(client, email="bob@example.com", name="Bob")  # now acting as Bob
     create_alert(client, bob["id"])
 
+    sign_in(client, ana["email"])
     response = client.delete(f"/api/users/{ana['id']}")
     assert response.status_code == 204
     assert client.get(f"/api/users/{ana['id']}").status_code == 404
+
+    sign_in(client, bob["email"])
     alerts = client.get("/api/users/alerts").json()
     assert [alert["user_id"] for alert in alerts] == [bob["id"]]
 
 
 def test_delete_an_unknown_user_is_404(client):
+    act_as(client, create_token(99))
     assert client.delete("/api/users/99").status_code == 404
 
 
 def test_words_after_users_are_not_read_as_a_user_id(client):
+    create_user(client)
     # /api/users/alerts and /api/users/login keep working next to /api/users/{id}.
     assert client.get("/api/users/alerts").status_code == 200
     assert client.get("/api/users/login").status_code == 405
@@ -134,6 +156,7 @@ def test_read_one_alert(client):
 
 
 def test_read_an_unknown_alert_is_404(client):
+    create_user(client)
     response = client.get("/api/users/alerts/99")
     assert response.status_code == 404
     assert response.json() == {"detail": "Price alert not found"}
@@ -178,4 +201,5 @@ def test_delete_an_alert(client):
 
 
 def test_delete_an_unknown_alert_is_404(client):
+    create_user(client)
     assert client.delete("/api/users/alerts/99").status_code == 404

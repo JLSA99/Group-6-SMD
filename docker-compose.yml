@@ -23,6 +23,9 @@ services:
     build: .
     environment:
       DATABASE_URL: ${DATABASE_URL}
+      # Signs the login tokens. The default is only for development: in a real deployment
+      # set your own long random SECRET_KEY in .env (never on GitHub).
+      SECRET_KEY: ${SECRET_KEY:-dev-only-secret-change-me-in-production}
     ports:
       - "8000:8000"
     depends_on:
