@@ -27,6 +27,8 @@
   <link rel="stylesheet" href="/static/css/architecture.css">
 </head>
 <body>
-  <script type="module" src="/static/js/pages/{{page}}.js"></script>
+  <!-- config.js: where the API is (window.API_BASE). main.js: picks the page script from the address. -->
+  <script src="/static/js/config.js"></script>
+  <script type="module" src="/static/js/main.js"></script>
 </body>
 </html>

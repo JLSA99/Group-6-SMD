@@ -3,7 +3,7 @@
 // each module's endpoints are probed, so the map shows what is connected today and
 // what is still missing. Selecting a part explains where its data comes from, below the map.
 
-import { escapeHTML, getJSON, requestHeaders } from "./api.js";
+import { apiUrl, escapeHTML, getJSON, requestHeaders } from "./api.js";
 import { currentUser, icon, svg } from "./shell.js";
 
 // ---------- what the README plans ----------
@@ -275,13 +275,17 @@ function rectOf(L, id, hub) {
 async function probe(path) {
   let res;
   try {
-    res = await fetch(path, { headers: requestHeaders(false) });
+    res = await fetch(apiUrl(path), { headers: requestHeaders(false) });
   } catch {
     return "error";
   }
   if (res.status === 404) {
+    // FastAPI's own 404 means the route is missing; another JSON 404 ("User not found") is a
+    // real answer. A 404 without a JSON detail is not our API at all (for example the web
+    // container's nginx when API_BASE is wrong), so it is an error, never "connected".
     const body = await res.json().catch(() => null);
-    return body?.detail === "Not Found" ? "missing" : "connected";
+    if (typeof body?.detail !== "string") return "error";
+    return body.detail === "Not Found" ? "missing" : "connected";
   }
   // 405: the route exists for another method (e.g. POST /api/users/login). 422: a parameter is missing.
   // 401 / 403: the route exists and is protected by the login token (signed out, or another user's data).

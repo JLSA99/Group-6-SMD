@@ -157,7 +157,7 @@ On top of their module, each member is responsible for one part of the shared pr
 
 | Topic | Agreement |
 |---|---|
-| **Stack** | Python 3.12, FastAPI, SQLAlchemy 2, PostgreSQL, pytest, Ruff, Docker Compose, Azure. The frontend pages are served by the same application. |
+| **Stack** | Python 3.12, FastAPI, SQLAlchemy 2, PostgreSQL, pytest, Ruff, Docker Compose, Azure. The frontend pages are static files: the API serves them in development, and in the cloud they run in their own nginx container (`app/frontend/Dockerfile`), with the API address in `config.js` (`API_BASE`). |
 | **Layout** | one package per module under `app/<module>/` (`models.py`, `schemas.py`, `service.py`, `router.py`); tests in `tests/<module>/` |
 | **Names** | packages and tables in lowercase plural English (`price_offers`); classes in singular CamelCase (`PriceOffer`) |
 | **API** | every route under `/api/<module>`, JSON, plural nouns (`GET /api/prices/offers?product_id=12`); errors as `{"detail": "..."}` with the right status code |

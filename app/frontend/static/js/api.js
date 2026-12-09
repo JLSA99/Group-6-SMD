@@ -9,6 +9,13 @@
 // "off" means FastAPI's own 404 ({"detail": "Not Found"}): the route is missing.
 // A 404 with any other detail (e.g. "User not found") is a real answer, so it is an error.
 
+// Where the API is. config.js sets window.API_BASE before any page script runs:
+//   ""                       the API serves the pages itself (uv run fastapi dev): same address
+//   "https://api.example.io"  the pages run in their own container (nginx), the API elsewhere
+// Every call goes through apiUrl(), so the API's address is set in one place only.
+export const API_BASE = String(window.API_BASE || "").replace(/\/+$/, "");
+export const apiUrl = (path) => API_BASE + path;
+
 // The login token (users module). Sign-up and login give it, setToken() keeps it in the
 // browser, and every request sends it as "Authorization: Bearer <token>", so the modules
 // know who is asking and only give back that user's own data. Signing out removes it.
@@ -29,7 +36,7 @@ export function requestHeaders(hasBody) {
 async function request(method, path, body) {
   let res;
   try {
-    res = await fetch(path, {
+    res = await fetch(apiUrl(path), {
       method,
       headers: requestHeaders(Boolean(body)),
       body: body ? JSON.stringify(body) : undefined,
