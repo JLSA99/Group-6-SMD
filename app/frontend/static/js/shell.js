@@ -1,7 +1,7 @@
 // The frontend shell: sidebar, top bar with search, account button, sheets and block states.
 // Every page calls mountShell("<page>") first, then fills <main id="content">.
 
-import { escapeHTML, getJSON } from "./api.js";
+import { escapeHTML, getJSON, setToken } from "./api.js";
 
 export const icons = {
   home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
@@ -96,7 +96,10 @@ export function currentUser() {
 }
 export function setUser(user) {
   if (user) localStorage.setItem(USER_KEY, JSON.stringify({ id: user.id, name: user.name, email: user.email }));
-  else localStorage.removeItem(USER_KEY);
+  else {
+    localStorage.removeItem(USER_KEY);
+    setToken(null); // signed out: the login token goes too
+  }
 }
 
 // The name in the menu must belong to whoever uses this browser, so on every page:
@@ -115,7 +118,9 @@ async function checkUser() {
   let fresh;
   const one = await getJSON(`/api/users/${encodeURIComponent(user.id)}`);
   if (one.state === "data") fresh = one.data;
-  else if (one.state === "error" && one.status === 404) fresh = null;
+  // 404: the user is gone. 401 / 403: there is no valid login token (expired, or signed in
+  // before tokens existed), so the visitor has to sign in again.
+  else if (one.state === "error" && [401, 403, 404].includes(one.status)) fresh = null;
   else {
     const all = await getJSON("/api/users");
     if (all.state === "off" || all.state === "error") return; // can't check now: keep it

@@ -17,6 +17,11 @@ DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./shopping_detective.db")
 # price over HTTP. The app calls itself: in Docker and locally it listens on port 8000.
 API_BASE_URL = os.getenv("API_BASE_URL", "http://127.0.0.1:8000")
 
+# Secret used to sign the login tokens (app/security.py). The default only exists so the app
+# runs on a laptop: in a real deployment (Azure) set your own long random SECRET_KEY, and keep
+# it out of GitHub. If it changes, every signed-in user has to sign in again.
+SECRET_KEY = os.getenv("SECRET_KEY", "dev-only-secret-change-me-in-production")
+
 # Keys of the eBay Browse API, for the live prices of the stores module (Sara F.).
 # They are empty on purpose: we never write keys in the code or on GitHub.
 # Anyone can get them for free at https://developer.ebay.com (Developers Program,

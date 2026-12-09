@@ -7,6 +7,7 @@ from urllib.error import HTTPError, URLError
 import pytest
 
 from app.main import app
+from app.security import create_token
 from app.users import products_client
 from app.users.router import product_exists_lookup
 
@@ -18,7 +19,9 @@ def alert_of(user_id, product_id=7):
 
 
 def create_user(client):
-    return client.post("/api/users", json=ANA).json()
+    user = client.post("/api/users", json=ANA).json()
+    client.headers["Authorization"] = f"Bearer {user['token']}"  # act as this user
+    return user
 
 
 def use_products(lookup):
@@ -44,6 +47,7 @@ def test_alert_for_an_unknown_product_is_404_and_not_saved(client):
 
 
 def test_unknown_user_is_still_404_first(client):
+    client.headers["Authorization"] = f"Bearer {create_token(99)}"  # a user that does not exist
     use_products(lambda product_id: False)
     response = client.post("/api/users/alerts", json=alert_of(99))
     assert response.json() == {"detail": "User not found"}

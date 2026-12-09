@@ -13,6 +13,7 @@ from urllib.error import HTTPError, URLError
 import pytest
 
 from app.main import app
+from app.security import create_token
 from app.users import prices_client
 from app.users.router import get_lowest_offer_lookup
 
@@ -36,7 +37,9 @@ def prices(client):
 
 def create_user(client, email="ana@example.com"):
     user = {"email": email, "name": "Ana", "password": "secret123"}
-    return client.post("/api/users", json=user).json()
+    created = client.post("/api/users", json=user).json()
+    client.headers["Authorization"] = f"Bearer {created['token']}"  # act as this user
+    return created
 
 
 def create_alert(client, user_id, product_id, target_price):
@@ -87,10 +90,11 @@ def test_alert_above_the_lowest_price_is_not_triggered(prices):
 
 def test_triggered_only_shows_alerts_of_that_user(prices):
     ana = create_user(prices)
-    bob = create_user(prices, email="bob@example.com")
     create_alert(prices, ana["id"], product_id=1, target_price="10.00")
+    bob = create_user(prices, email="bob@example.com")  # now acting as Bob
     create_alert(prices, bob["id"], product_id=1, target_price="10.00")
     create_offer(prices, product_id=1, store_id=1, price="2.00")
+    prices.headers["Authorization"] = f"Bearer {ana['token']}"
     response = prices.get("/api/users/alerts/triggered", params={"user_id": ana["id"]})
     assert [alert["user_id"] for alert in response.json()] == [ana["id"]]
 
@@ -118,12 +122,14 @@ def test_status_shows_how_far_each_product_is_from_its_target(prices):
 
 
 def test_status_of_an_unknown_user_is_404(prices):
+    prices.headers["Authorization"] = f"Bearer {create_token(99)}"  # a user that does not exist
     response = prices.get("/api/users/alerts/status", params={"user_id": 99})
     assert response.status_code == 404
     assert response.json() == {"detail": "User not found"}
 
 
 def test_status_needs_a_user_id(prices):
+    create_user(prices)
     assert prices.get("/api/users/alerts/status").status_code == 422
 
 

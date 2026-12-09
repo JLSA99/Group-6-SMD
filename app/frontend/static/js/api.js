@@ -9,12 +9,29 @@
 // "off" means FastAPI's own 404 ({"detail": "Not Found"}): the route is missing.
 // A 404 with any other detail (e.g. "User not found") is a real answer, so it is an error.
 
+// The login token (users module). Sign-up and login give it, setToken() keeps it in the
+// browser, and every request sends it as "Authorization: Bearer <token>", so the modules
+// know who is asking and only give back that user's own data. Signing out removes it.
+const TOKEN_KEY = "sd-token";
+export const getToken = () => localStorage.getItem(TOKEN_KEY);
+export function setToken(token) {
+  if (token) localStorage.setItem(TOKEN_KEY, token);
+  else localStorage.removeItem(TOKEN_KEY);
+}
+// The headers of a request: the content type when there is a body, and the token when signed in.
+export function requestHeaders(hasBody) {
+  const headers = hasBody ? { "Content-Type": "application/json" } : {};
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  return headers;
+}
+
 async function request(method, path, body) {
   let res;
   try {
     res = await fetch(path, {
       method,
-      headers: body ? { "Content-Type": "application/json" } : {},
+      headers: requestHeaders(Boolean(body)),
       body: body ? JSON.stringify(body) : undefined,
     });
   } catch {

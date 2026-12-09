@@ -6,7 +6,7 @@
 // alert looks the same everywhere. Everything goes through the users API:
 //   POST /api/users/alerts, PATCH and DELETE /api/users/alerts/{id}, GET /api/users/alerts?user_id=
 
-import { escapeHTML, getJSON, money } from "../api.js";
+import { escapeHTML, getJSON, money, requestHeaders } from "../api.js";
 import { closeSheet, currentUser, emptyState, openSheet, toast } from "../shell.js";
 import { productImage } from "../media.js";
 
@@ -19,7 +19,7 @@ export async function send(method, path, body) {
   try {
     res = await fetch(path, {
       method,
-      headers: body ? { "Content-Type": "application/json" } : {},
+      headers: requestHeaders(Boolean(body)),
       body: body ? JSON.stringify(body) : undefined,
     });
   } catch {

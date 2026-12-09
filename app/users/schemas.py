@@ -59,6 +59,12 @@ class UserOut(BaseModel):
     created_at: UtcDatetime
 
 
+class AuthOut(UserOut):
+    """What sign-up and login return: the user plus the token to send in every request."""
+
+    token: str
+
+
 # ---------- Price alerts ----------
 
 
