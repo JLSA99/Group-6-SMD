@@ -35,5 +35,17 @@ services:
       db:
         condition: service_healthy
 
+  # The web pages in their own container (nginx), apart from the API. The browser calls the
+  # API at API_BASE, so that address must be one the browser can reach, and the API must
+  # allow this page's address in CORS_ORIGINS (default http://localhost:8080).
+  web:
+    build: app/frontend
+    environment:
+      API_BASE: ${API_BASE:-http://localhost:8000}
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+
 volumes:
   db_data:
