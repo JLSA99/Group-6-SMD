@@ -28,3 +28,84 @@ jobs:
 
       - name: Run tests
         run: uv run pytest
+
+  # Builds the two images and pushes them to the Azure Container Registry, tagged with the commit.
+  # Only on a push to main (that is, after a pull request is merged), never on a pull request.
+  images:
+    needs: checks
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # lets GitHub prove its identity to Azure, with no password
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Log in to Azure
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Log in to the registry
+        run: az acr login --name "${{ vars.ACR_NAME }}"
+
+      - name: Build and push the API image
+        run: |
+          docker build -t "${{ vars.ACR_NAME }}.azurecr.io/shopping-api:${{ github.sha }}" .
+          docker push "${{ vars.ACR_NAME }}.azurecr.io/shopping-api:${{ github.sha }}"
+
+      - name: Build and push the web image
+        run: |
+          docker build -t "${{ vars.ACR_NAME }}.azurecr.io/shopping-web:${{ github.sha }}" app/frontend
+          docker push "${{ vars.ACR_NAME }}.azurecr.io/shopping-web:${{ github.sha }}"
+
+  # Points the two Container Apps at the new images and checks that the API answers.
+  deploy:
+    needs: images
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Log in to Azure
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Update the API Container App
+        run: |
+          az containerapp update \
+            --name shopping-api \
+            --resource-group "${{ vars.RESOURCE_GROUP }}" \
+            --image "${{ vars.ACR_NAME }}.azurecr.io/shopping-api:${{ github.sha }}"
+
+      - name: Update the web Container App
+        run: |
+          az containerapp update \
+            --name shopping-web \
+            --resource-group "${{ vars.RESOURCE_GROUP }}" \
+            --image "${{ vars.ACR_NAME }}.azurecr.io/shopping-web:${{ github.sha }}"
+
+      - name: Check that the API answers
+        run: |
+          fqdn=$(az containerapp show \
+            --name shopping-api \
+            --resource-group "${{ vars.RESOURCE_GROUP }}" \
+            --query properties.configuration.ingress.fqdn -o tsv)
+          echo "API address: https://$fqdn"
+          # The app may be asleep (0 replicas), so the first answers can take a while.
+          for attempt in $(seq 1 20); do
+            status=$(curl -s -o /dev/null -w '%{http_code}' "https://$fqdn/health" || true)
+            echo "Attempt $attempt: HTTP $status"
+            if [ "$status" = "200" ]; then
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "The API did not answer 200 on /health" >&2
+          exit 1

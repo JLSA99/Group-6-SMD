@@ -1,3 +1,6 @@
+from sqlalchemy.dialects import mssql, postgresql, sqlite
+from sqlalchemy.schema import CreateIndex
+
 from app.products import models, service
 
 NEW_PRODUCT = {
@@ -36,6 +39,25 @@ def test_products_without_ean_do_not_clash(client):
     assert client.post("/api/products", json={"name": "A"}).status_code == 201
     assert client.post("/api/products", json={"name": "B", "ean": ""}).status_code == 201
     assert client.post("/api/products", json={"name": "C", "ean": ""}).status_code == 201
+
+
+def test_several_products_without_ean_and_a_repeated_ean_is_still_refused(client):
+    for name in ("A", "B", "C"):
+        assert client.post("/api/products", json={"name": name}).status_code == 201
+    assert client.post("/api/products", json=NEW_PRODUCT).status_code == 201
+    assert client.post("/api/products", json={**NEW_PRODUCT, "name": "D"}).status_code == 409
+    assert len(client.get("/api/products").json()) == 4
+
+
+def test_ean_uniqueness_is_a_filtered_index_in_every_database():
+    # Azure SQL (SQL Server) only allows one NULL in a plain UNIQUE constraint, so the
+    # uniqueness must be an index that ignores the products without EAN.
+    index = next(i for i in models.Product.__table__.indexes if i.name == "ix_products_ean_unique")
+    assert index.unique
+    for dialect in (mssql.dialect(), postgresql.dialect(), sqlite.dialect()):
+        ddl = str(CreateIndex(index).compile(dialect=dialect))
+        assert "CREATE UNIQUE INDEX ix_products_ean_unique" in ddl
+        assert "WHERE ean IS NOT NULL" in ddl
 
 
 def test_name_cannot_be_empty(client):
