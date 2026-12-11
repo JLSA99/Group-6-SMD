@@ -306,17 +306,19 @@ address is the `API_BASE_URL` setting, as in `users`.
 
 Rules:
 
+- Every route needs the login token (`Authorization: Bearer <token>`): 401 without it, 403 if
+  `user_id` is not the signed-in user.
 - Reading, changing or deleting one list needs the `user_id`, and only finds that user's
   lists. A list of another user is a 404, as if it did not exist.
 - A PATCH with `items` replaces all the items of the list.
-- The user and the products are not checked: they are plain ids of other modules.
+- The products are not checked: they are plain ids of another module.
 
 ### Endpoints
 
 | Method | Route | What it does |
 |---|---|---|
 | POST | `/api/baskets` | create a list, with its items or empty → 201 |
-| GET | `/api/baskets?user_id=` | the lists, oldest first; `user_id` is optional |
+| GET | `/api/baskets?user_id=` | the user's lists, oldest first |
 | GET | `/api/baskets/{id}?user_id=` | one list, 404 if unknown or not the user's |
 | PATCH | `/api/baskets/{id}?user_id=` | change the `name` and/or replace the `items` |
 | DELETE | `/api/baskets/{id}?user_id=` | delete a list and its items → 204 |

@@ -26,10 +26,17 @@ def test_create_list_with_items(client):
 
 def test_list_is_read_back_from_the_database(client):
     client.post("/api/baskets", json=NEW_LIST)
-    client.post("/api/baskets", json={"user_id": 2, "name": "Groceries"})
-    assert len(client.get("/api/baskets").json()) == 2
+    bobs = {"user_id": 2, "name": "Groceries"}
+    assert client.post("/api/baskets", json=bobs, headers=client.bob).status_code == 201
     mine = client.get("/api/baskets?user_id=1").json()
     assert [b["name"] for b in mine] == ["Christmas gifts"]
+    his = client.get("/api/baskets?user_id=2", headers=client.bob).json()
+    assert [b["name"] for b in his] == ["Groceries"]
+
+
+def test_the_user_id_is_needed_to_list(client):
+    # Nobody can read everyone's lists.
+    assert client.get("/api/baskets").status_code == 422
 
 
 def test_quantity_must_be_positive(client):
@@ -54,7 +61,8 @@ def test_read_one_list(client):
 
 def test_a_list_of_another_user_is_not_found(client):
     created = create(client)
-    response = client.get(f"/api/baskets/{created['id']}?user_id=2")
+    # Bob, signed in, asks for Ana's list with his own user_id.
+    response = client.get(f"/api/baskets/{created['id']}?user_id=2", headers=client.bob)
     assert response.status_code == 404
     assert response.json()["detail"] == "Shopping list not found"
 
@@ -85,7 +93,8 @@ def test_patch_items_replaces_all_the_items(client):
 
 def test_patch_of_another_user_is_not_found(client):
     created = create(client)
-    response = client.patch(f"/api/baskets/{created['id']}?user_id=2", json={"name": "Mine"})
+    url = f"/api/baskets/{created['id']}?user_id=2"
+    response = client.patch(url, json={"name": "Mine"}, headers=client.bob)
     assert response.status_code == 404
 
 
@@ -99,5 +108,6 @@ def test_delete_a_list(client):
 
 def test_delete_of_another_user_is_not_found(client):
     created = create(client)
-    assert client.delete(f"/api/baskets/{created['id']}?user_id=2").status_code == 404
+    url = f"/api/baskets/{created['id']}?user_id=2"
+    assert client.delete(url, headers=client.bob).status_code == 404
     assert client.get(f"/api/baskets/{created['id']}?user_id=1").status_code == 200

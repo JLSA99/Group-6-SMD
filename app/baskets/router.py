@@ -1,6 +1,8 @@
 """Routes of the baskets module, all under /api/baskets.
 
 Reading, changing or deleting one list needs the user_id, and only finds that user's lists.
+Every route also needs the login token (app/security.py): 401 without it, 403 when the
+user_id is not the signed-in user's.
 """
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -8,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.baskets import clients, schemas, service
 from app.database import get_db
+from app.security import check_user, current_user_id
 
 router = APIRouter(prefix="/api/baskets", tags=["baskets"])
 
@@ -15,14 +18,20 @@ NOT_FOUND = "Shopping list not found"
 
 
 @router.post("", response_model=schemas.ShoppingListOut, status_code=201)
-def create_list(data: schemas.ShoppingListCreate, db: Session = Depends(get_db)):
-    # The user and the products are plain ids of other modules: they are not checked.
+def create_list(
+    data: schemas.ShoppingListCreate,
+    me: int = Depends(current_user_id),
+    db: Session = Depends(get_db),
+):
+    check_user(me, data.user_id)
+    # The products are plain ids of another module: they are not checked.
     return service.create_list(db, data)
 
 
 @router.get("", response_model=list[schemas.ShoppingListOut])
-def list_lists(user_id: int | None = None, db: Session = Depends(get_db)):
-    # Optional filter: /api/baskets?user_id=1
+def list_lists(user_id: int, me: int = Depends(current_user_id), db: Session = Depends(get_db)):
+    check_user(me, user_id)
+    # /api/baskets?user_id=1 -> my lists (only my own: nobody can list everyone's lists)
     return service.list_lists(db, user_id)
 
 
@@ -38,19 +47,36 @@ def list_or_404(db, user_id, list_id):
 
 
 @router.get("/{list_id:int}", response_model=schemas.ShoppingListOut)
-def read_list(list_id: int, user_id: int, db: Session = Depends(get_db)):
+def read_list(
+    list_id: int,
+    user_id: int,
+    me: int = Depends(current_user_id),
+    db: Session = Depends(get_db),
+):
+    check_user(me, user_id)
     return list_or_404(db, user_id, list_id)
 
 
 @router.patch("/{list_id:int}", response_model=schemas.ShoppingListOut)
 def update_list(
-    list_id: int, user_id: int, data: schemas.ShoppingListUpdate, db: Session = Depends(get_db)
+    list_id: int,
+    user_id: int,
+    data: schemas.ShoppingListUpdate,
+    me: int = Depends(current_user_id),
+    db: Session = Depends(get_db),
 ):
+    check_user(me, user_id)
     return service.update_list(db, list_or_404(db, user_id, list_id), data)
 
 
 @router.delete("/{list_id:int}", status_code=204)
-def delete_list(list_id: int, user_id: int, db: Session = Depends(get_db)):
+def delete_list(
+    list_id: int,
+    user_id: int,
+    me: int = Depends(current_user_id),
+    db: Session = Depends(get_db),
+):
+    check_user(me, user_id)
     service.delete_list(db, list_or_404(db, user_id, list_id))
 
 
@@ -71,10 +97,12 @@ def get_stores_lookup():
 def cheapest_basket(
     list_id: int,
     user_id: int,
+    me: int = Depends(current_user_id),
     db: Session = Depends(get_db),
     get_latest_prices=Depends(get_prices_lookup),
     get_stores=Depends(get_stores_lookup),
 ):
+    check_user(me, user_id)
     # /api/baskets/1/cheapest?user_id=1 -> one store vs. split across stores, with shipping
     shopping_list = list_or_404(db, user_id, list_id)
     try:
