@@ -257,6 +257,7 @@ Rules:
 | GET | `/api/purchases/{id}?user_id=` | one purchase, 404 if unknown or not the user's |
 | PATCH | `/api/purchases/{id}?user_id=` | change `product_id`, `store_id`, `price_paid` or `purchased_at` |
 | DELETE | `/api/purchases/{id}?user_id=` | delete a purchase → 204 |
+| DELETE | `/api/purchases?user_id=` | delete all the user's purchases and budgets, for account deletion → 204 |
 | POST | `/api/purchases/budgets` | set the budget of a month → 201, 409 if it already has one |
 | GET | `/api/purchases/budgets?user_id=&month=` | the user's budgets, newest month first; `month` is optional |
 | GET | `/api/purchases/budgets/{id}?user_id=` | one budget, 404 if unknown or not the user's |
