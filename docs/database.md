@@ -240,6 +240,8 @@ use a fake eBay, so they never need the internet or real keys.
 Rules:
 
 - A user has **one budget per month**: `user_id` and `month` are unique (409 if repeated).
+- Every route needs the login token (`Authorization: Bearer <token>`): 401 without it, 403 if
+  `user_id` is not the signed-in user.
 - Every route needs a `user_id` and only finds records of that user. A purchase or budget of
   another user is a 404, as if it did not exist.
 - The month is validated (`2026-12` yes, `2026-13` or `12/2026` no, 422).

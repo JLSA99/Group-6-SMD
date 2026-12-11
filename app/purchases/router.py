@@ -1,6 +1,8 @@
 """Routes of the purchases module, all under /api/purchases.
 
 Every route needs a user_id, and only finds records of that user.
+Every route also needs the login token (app/security.py): 401 without it,
+403 when the user_id is not the signed-in user's.
 """
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -9,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.purchases import prices_client, schemas, service
+from app.security import check_user, current_user_id
 
 router = APIRouter(prefix="/api/purchases", tags=["purchases"])
 
@@ -17,7 +20,12 @@ router = APIRouter(prefix="/api/purchases", tags=["purchases"])
 
 
 @router.post("", response_model=schemas.PurchaseOut, status_code=201)
-def create_purchase(data: schemas.PurchaseCreate, db: Session = Depends(get_db)):
+def create_purchase(
+    data: schemas.PurchaseCreate,
+    me: int = Depends(current_user_id),
+    db: Session = Depends(get_db),
+):
+    check_user(me, data.user_id)
     return service.create_purchase(db, data)
 
 
@@ -25,8 +33,10 @@ def create_purchase(data: schemas.PurchaseCreate, db: Session = Depends(get_db))
 def list_purchases(
     user_id: int,
     month: str | None = Query(default=None, pattern=schemas.MONTH_PATTERN),
+    me: int = Depends(current_user_id),
     db: Session = Depends(get_db),
 ):
+    check_user(me, user_id)
     # /api/purchases?user_id=1&month=2026-12 -> the purchases of that month, newest first
     return service.list_purchases(db, user_id, month)
 
@@ -43,9 +53,11 @@ def get_average_price_lookup():
 def month_summary(
     user_id: int,
     month: str = Query(pattern=schemas.MONTH_PATTERN),
+    me: int = Depends(current_user_id),
     db: Session = Depends(get_db),
     get_average_price=Depends(get_average_price_lookup),
 ):
+    check_user(me, user_id)
     # /api/purchases/summary?user_id=1&month=2026-12 -> { saved, spent, budget, currency }
     return service.month_summary(db, user_id, month, get_average_price)
 
@@ -54,7 +66,12 @@ def month_summary(
 
 
 @router.post("/budgets", response_model=schemas.BudgetOut, status_code=201)
-def create_budget(data: schemas.BudgetCreate, db: Session = Depends(get_db)):
+def create_budget(
+    data: schemas.BudgetCreate,
+    me: int = Depends(current_user_id),
+    db: Session = Depends(get_db),
+):
+    check_user(me, data.user_id)
     # One budget per user and month.
     if service.get_budget_of_month(db, data.user_id, data.month) is not None:
         raise HTTPException(status_code=409, detail="There is already a budget for this month")
@@ -72,8 +89,10 @@ def create_budget(data: schemas.BudgetCreate, db: Session = Depends(get_db)):
 def list_budgets(
     user_id: int,
     month: str | None = Query(default=None, pattern=schemas.MONTH_PATTERN),
+    me: int = Depends(current_user_id),
     db: Session = Depends(get_db),
 ):
+    check_user(me, user_id)
     # /api/purchases/budgets?user_id=1&month=2026-12 -> the budget of that month (0 or 1)
     return service.list_budgets(db, user_id, month)
 
@@ -86,19 +105,36 @@ def budget_or_404(db, user_id, budget_id):
 
 
 @router.get("/budgets/{budget_id:int}", response_model=schemas.BudgetOut)
-def read_budget(budget_id: int, user_id: int, db: Session = Depends(get_db)):
+def read_budget(
+    budget_id: int,
+    user_id: int,
+    me: int = Depends(current_user_id),
+    db: Session = Depends(get_db),
+):
+    check_user(me, user_id)
     return budget_or_404(db, user_id, budget_id)
 
 
 @router.patch("/budgets/{budget_id:int}", response_model=schemas.BudgetOut)
 def update_budget(
-    budget_id: int, user_id: int, data: schemas.BudgetUpdate, db: Session = Depends(get_db)
+    budget_id: int,
+    user_id: int,
+    data: schemas.BudgetUpdate,
+    me: int = Depends(current_user_id),
+    db: Session = Depends(get_db),
 ):
+    check_user(me, user_id)
     return service.update_budget(db, budget_or_404(db, user_id, budget_id), data)
 
 
 @router.delete("/budgets/{budget_id:int}", status_code=204)
-def delete_budget(budget_id: int, user_id: int, db: Session = Depends(get_db)):
+def delete_budget(
+    budget_id: int,
+    user_id: int,
+    me: int = Depends(current_user_id),
+    db: Session = Depends(get_db),
+):
+    check_user(me, user_id)
     service.delete_budget(db, budget_or_404(db, user_id, budget_id))
 
 
@@ -115,17 +151,34 @@ def purchase_or_404(db, user_id, purchase_id):
 
 
 @router.get("/{purchase_id:int}", response_model=schemas.PurchaseOut)
-def read_purchase(purchase_id: int, user_id: int, db: Session = Depends(get_db)):
+def read_purchase(
+    purchase_id: int,
+    user_id: int,
+    me: int = Depends(current_user_id),
+    db: Session = Depends(get_db),
+):
+    check_user(me, user_id)
     return purchase_or_404(db, user_id, purchase_id)
 
 
 @router.patch("/{purchase_id:int}", response_model=schemas.PurchaseOut)
 def update_purchase(
-    purchase_id: int, user_id: int, data: schemas.PurchaseUpdate, db: Session = Depends(get_db)
+    purchase_id: int,
+    user_id: int,
+    data: schemas.PurchaseUpdate,
+    me: int = Depends(current_user_id),
+    db: Session = Depends(get_db),
 ):
+    check_user(me, user_id)
     return service.update_purchase(db, purchase_or_404(db, user_id, purchase_id), data)
 
 
 @router.delete("/{purchase_id:int}", status_code=204)
-def delete_purchase(purchase_id: int, user_id: int, db: Session = Depends(get_db)):
+def delete_purchase(
+    purchase_id: int,
+    user_id: int,
+    me: int = Depends(current_user_id),
+    db: Session = Depends(get_db),
+):
+    check_user(me, user_id)
     service.delete_purchase(db, purchase_or_404(db, user_id, purchase_id))
