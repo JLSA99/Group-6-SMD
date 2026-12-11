@@ -15,7 +15,8 @@ here, to PAGES in static/js/main.js and to the page list in nginx.conf.
 import re
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Request
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -35,27 +36,55 @@ PAGES = {
     "/architecture": "architecture",
 }
 
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "X-Frame-Options": "DENY",
+    "Content-Security-Policy": "frame-ancestors 'none'",
+}
+
 router = APIRouter(include_in_schema=False)
 static_files = StaticFiles(directory=STATIC_DIR)
 
 
-def render() -> HTMLResponse:
+def render(status_code: int = 200) -> HTMLResponse:
     # The same file for every page: main.js picks the page script from the address.
     # Read on each request so edits show without a restart (the file is tiny).
-    return HTMLResponse(PAGE_FILE.read_text(encoding="utf-8"))
+    # The same security headers as nginx.conf, so both ways of serving the pages match.
+    return HTMLResponse(
+        PAGE_FILE.read_text(encoding="utf-8"), status_code=status_code, headers=SECURITY_HEADERS
+    )
+
+
+def page() -> HTMLResponse:
+    return render()
 
 
 for path in PAGES:
-    router.add_api_route(path, render, methods=["GET"], response_class=HTMLResponse)
+    router.add_api_route(path, page, methods=["GET"], response_class=HTMLResponse)
 
 
-# Product ids as the app writes them: 1, 2, 3... (not 0, 007 or +7). The same rule as
-# main.js and nginx.conf, so every mode shows the same page for the same address.
-PRODUCT_ID = re.compile(r"[1-9][0-9]*")
+# Product ids as the app writes them: 1, 2, 3... (not 0, 007 or +7), at most 10 digits.
+# The same rule as main.js and nginx.conf, so every mode shows the same page for the same address.
+PRODUCT_ID = re.compile(r"[1-9][0-9]{0,9}")
+MAX_ID = 2_147_483_647  # the largest id the database stores
 
 
 @router.get("/product/{product_id}", response_class=HTMLResponse)
 def product_page(product_id: str) -> HTMLResponse:
-    if not PRODUCT_ID.fullmatch(product_id):
-        raise HTTPException(status_code=404, detail="Product not found")
+    if not PRODUCT_ID.fullmatch(product_id) or int(product_id) > MAX_ID:
+        return render(status_code=404)  # main.js shows the "Page not found" page
     return render()
+
+
+async def not_found_page(request: Request, exc):
+    """Error handler (main.py): an address the app does not have gets the app's own
+    "Page not found" page, with status 404.
+
+    Everything else keeps FastAPI's usual JSON answer: errors of the /api/... routes
+    (their 404 "Product not found", 405, ...) and of /static files.
+    """
+    path = request.url.path
+    if exc.status_code != 404 or request.method != "GET" or path.startswith(("/api", "/static")):
+        return await http_exception_handler(request, exc)
+    return render(status_code=404)

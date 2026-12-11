@@ -7,20 +7,25 @@ import { apiUrl, escapeHTML, getJSON, requestHeaders } from "./api.js";
 import { currentUser, icon, svg } from "./shell.js";
 
 // ---------- what the README plans ----------
-// status: "live" (probes decide), "missing" / "planned" (no endpoint to probe yet).
-// probe = the URL actually fetched (defaults to the path).
-const P = (method, path, label, probe = path) => ({ method, path, label, probe });
+// status: "live" (probes decide), or a fixed status for parts without an endpoint.
+// probe = what the check asks: a GET of that URL, or "SPEC <METHOD> <path>", which looks the
+// route up in the API's own description (/openapi.json). That checks POST routes, and the
+// personal routes of a signed-out visitor, without sending a request that must fail.
+const spec = (method, path) => `SPEC ${method} ${path}`;
+const P = (method, path, label, probe = method === "GET" ? path : spec(method, path)) => ({ method, path, label, probe });
 
 // User-scoped endpoints, shared by the checks and the links.
 function scopedEndpoints() {
-  const uid = currentUser()?.id || 1;
-  const month = new Date().toISOString().slice(0, 7);
+  const uid = currentUser()?.id;
+  const now = new Date();
+  const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const mine = (path, query) => (uid ? `${path}?user_id=${uid}${query}` : spec("GET", path));
   return {
-    summary: `/api/purchases/summary?user_id=${uid}&month=${month}`,
-    triggered: `/api/users/alerts/triggered?user_id=${uid}`,
-    alerts: `/api/users/alerts?user_id=${uid}`,
-    lists: `/api/baskets?user_id=${uid}`,
-    purchases: `/api/purchases?user_id=${uid}`,
+    summary: mine("/api/purchases/summary", `&month=${month}`),
+    triggered: mine("/api/users/alerts/triggered", ""),
+    alerts: mine("/api/users/alerts", ""),
+    lists: mine("/api/baskets", ""),
+    purchases: mine("/api/purchases", ""),
   };
 }
 
@@ -29,7 +34,7 @@ function parts(E) {
     user: {
       label: "User", sub: "Browser", kind: "actor",
       from: "Searches, sets price alerts, signs up.",
-      behind: "Until login exists, the signed-up user is kept in this browser.",
+      behind: "Signs up and logs in; the login token (valid 7 days) stays in this browser and goes with every request.",
     },
     frontend: {
       label: "Frontend", sub: "Web pages", kind: "frontend", owner: "Emile H.", issue: 14, checksTitle: "Blocks",
@@ -38,7 +43,7 @@ function parts(E) {
       checks: [
         P("GET", "/api/purchases/summary", "Home: saved this month", E.summary),
         P("GET", "/api/users/alerts/triggered", "Home: alerts today", E.triggered),
-        P("POST", "/api/stores/basket-cost", "Home: cheapest store per list"),
+        P("GET", "/api/baskets/{list_id}/cheapest", "Home: cheapest basket per list", spec("GET", "/api/baskets/{list_id}/cheapest")),
         P("GET", "/api/users/alerts", "Home: followed prices", E.alerts),
         P("GET", "/api/products", "Search: catalogue"),
         P("GET", "/api/prices/offers", "Product: prices and history"),
@@ -66,71 +71,73 @@ function parts(E) {
     },
     products: {
       label: "products", sub: "Product", kind: "module", owner: "Jose Luis S.",
-      from: "Products are added through the API. Planned: matching the same product across stores.",
-      behind: "Table products (name, brand, image). Planned: EAN and category.",
+      from: "Products are added through the API; a store's own title is matched to one product by EAN or name.",
+      behind: "Table products (name, brand, category, EAN, image).",
       checks: [
         P("GET", "/api/products", "Catalogue"),
+        P("GET", "/api/products/search", "Ranked search", "/api/products/search?q=apple"),
+        P("POST", "/api/products/match", "Match a store title"),
       ],
-      missing: ["EAN and category fields", "Normalization across stores"],
     },
     prices: {
       label: "prices", sub: "PriceOffer · hub", kind: "module", hub: true, tagline: "Every price ever seen", owner: "Emile H.", issue: 13,
-      from: "Every reading of a price in a store is a new row, so history builds up. Today offers come in through POST /api/prices/offers.",
+      from: "Every reading of a price in a store is a new row, so history builds up. Offers come from the stores module's sample connector or POST /api/prices/offers.",
       behind: "Table price_offers (product, store, price, URL, observed at). Most modules ask prices for numbers.",
       checks: [
         P("GET", "/api/prices/offers", "Offers and history"),
         P("GET", "/api/prices/offers/lowest", "Lowest price now", "/api/prices/offers/lowest?product_id=1"),
-        P("GET", "/api/prices/offers/stats", "30-day min/max/avg and % change", "/api/prices/offers/stats?product_id=1"),
+        P("GET", "/api/prices/offers/stats", "30-day stats, best-price average, % change", "/api/prices/offers/stats?product_id=1"),
       ],
     },
     stores: {
       label: "stores", sub: "Store", kind: "module", owner: "Sara F.",
-      from: "Stores are added through the API. Planned: connectors that fetch offers from each store.",
-      behind: "Table stores (name, website). Planned: country, shipping cost, free-shipping threshold.",
+      from: "Stores with their shipping rules. A sample connector loads real prices copied once from Spanish stores.",
+      behind: "Table stores (name, website, country, shipping cost, free-shipping threshold).",
       checks: [
         P("GET", "/api/stores", "Stores"),
         P("GET", "/api/stores/competitiveness", "Share of best prices"),
         P("POST", "/api/stores/basket-cost", "Basket cost per store"),
+        P("POST", "/api/stores/{store_id}/fetch-prices", "Load sample prices"),
       ],
-      missing: ["Shipping costs", "Store connectors"],
     },
     baskets: {
       label: "baskets", sub: "ShoppingList", kind: "module", owner: "Susana P.",
-      from: "Lists the user makes; prices from prices, shipping from stores.",
+      from: "Lists the user makes; the cheapest basket (one store or split) uses prices and each store's shipping.",
       behind: "Tables shopping_lists and shopping_list_items.",
       checks: [
         P("GET", "/api/baskets", "Shopping lists", E.lists),
+        P("GET", "/api/baskets/{list_id}/cheapest", "Cheapest basket", spec("GET", "/api/baskets/{list_id}/cheapest")),
       ],
     },
     purchases: {
       label: "purchases", sub: "Purchase · Budget", kind: "module", owner: "Tomas M.",
       from: "Purchases the user records; average market price from prices.",
-      behind: "Planned tables purchases and budgets.",
+      behind: "Tables purchases and budgets.",
       checks: [
         P("GET", "/api/purchases", "Purchases", E.purchases),
         P("GET", "/api/purchases/summary", "Savings and budget", E.summary),
       ],
     },
     db: {
-      label: "Database", sub: "PostgreSQL", kind: "infra", countAs: "status", owner: "Sara F. (setup) · Blas G. (Docker)",
+      label: "Database", sub: "Azure SQL · PostgreSQL", kind: "infra", countAs: "status", owner: "Sara F. (setup) · Blas G. (Docker)",
       from: "Written only by the API, each module in its own tables.",
-      behind: "PostgreSQL 16 in Docker Compose. Run without Docker, the app falls back to SQLite.",
+      behind: "Azure SQL Database in the cloud, PostgreSQL 16 in Docker Compose, SQLite when run without Docker.",
       checks: [P("GET", "/api/products", "API reads the database")],
     },
     stores_ext: {
-      label: "Online stores", sub: "Amazon, MediaMarkt…", kind: "external", status: "missing", owner: "Sara F.",
+      label: "Online stores", sub: "Amazon, MediaMarkt…", kind: "external", status: "planned", statusText: "Sample data", owner: "Sara F.",
       from: "Where every price really comes from.",
-      behind: "No connector fetches them yet: offers are entered through the API (the preview uses example data).",
+      behind: "On purpose, the app does not scrape them: the connector reads a sample file of their prices, copied once (app/stores/sample_prices.json).",
     },
     azure: {
-      label: "Azure", sub: "Hosting", kind: "infra", status: "planned", owner: "Jose Luis S.",
-      from: "Will host the API and the database.",
-      behind: "Not deployed yet.",
+      label: "Azure", sub: "Hosting", kind: "infra", status: "connected", owner: "Jose Luis S.",
+      from: "Hosts the API and the web pages as two Container Apps, and the Azure SQL database.",
+      behind: "Images come from Azure Container Registry; every merge to main is deployed by GitHub Actions.",
     },
     ci: {
-      label: "CI", sub: "GitHub Actions", kind: "infra", status: "planned", owner: "Tomas M.",
-      from: "Will run Ruff and the tests on every pull request.",
-      behind: "No workflow in the repository yet.",
+      label: "CI", sub: "GitHub Actions", kind: "infra", status: "connected", owner: "Tomas M.",
+      from: "Runs Ruff and the tests on every pull request and push.",
+      behind: ".github/workflows/ci.yml: checks, then on main builds both images and deploys them to Azure.",
     },
   };
 }
@@ -141,16 +148,16 @@ const LINKS = [
   { from: "frontend", to: "api", label: "HTTP", probe: "/health" },
   { from: "products", to: "prices", label: "normalized products", probe: "/api/products" },
   { from: "users", to: "prices", label: "best price", probe: "triggered" },
-  { from: "baskets", to: "prices", label: "prices", probe: "/api/stores/basket-cost" },
+  { from: "baskets", to: "prices", label: "prices", probe: spec("GET", "/api/baskets/{list_id}/cheapest") },
   { from: "purchases", to: "prices", label: "average market price", probe: "summary" },
-  { from: "stores", to: "prices", label: "new offers", missing: true },
-  { from: "baskets", to: "stores", label: "basket cost", probe: "/api/stores/basket-cost" },
-  { from: "stores", to: "stores_ext", label: "fetches offers", missing: true },
+  { from: "stores", to: "prices", label: "new offers", probe: spec("POST", "/api/stores/{store_id}/fetch-prices") },
+  { from: "baskets", to: "stores", label: "shipping", probe: "/api/stores" },
+  { from: "stores", to: "stores_ext", label: "sample file", planned: true },
   { from: "users", to: "baskets", label: "user_id", probe: "lists", hidden: true },
   { from: "users", to: "purchases", label: "user_id", probe: "purchases", hidden: true },
   { from: "api", to: "db", label: "SQL", probe: "/api/products" },
-  { from: "azure", to: "api", label: "hosts", planned: true },
-  { from: "ci", to: "api", label: "tests every PR", planned: true },
+  { from: "azure", to: "api", label: "hosts", always: true },
+  { from: "ci", to: "api", label: "tests every PR", always: true },
 ];
 
 // ---------- icons (Lucide, ISC licence), one neutral style ----------
@@ -272,10 +279,16 @@ function rectOf(L, id, hub) {
 // A route exists unless FastAPI answers its own 404 {"detail": "Not Found"}.
 // The probe sends the login token like every other call (requestHeaders), so a signed-in
 // visitor sees their personal routes answer normally.
-async function probe(path) {
+async function probe(path, routes) {
+  if (path.startsWith("SPEC ")) {
+    const [, method, route] = path.split(" ");
+    if (!routes) return "error";
+    return routes[route]?.[method.toLowerCase()] ? "connected" : "missing";
+  }
   let res;
   try {
-    res = await fetch(apiUrl(path), { headers: requestHeaders(false) });
+    // A check that hangs (API still starting) ends as "error" after 30 s instead of waiting forever.
+    res = await fetch(apiUrl(path), { headers: requestHeaders(false), signal: AbortSignal.timeout(30000) });
   } catch {
     return "error";
   }
@@ -306,7 +319,12 @@ function runChecks(partsMap, E, force) {
   for (const l of LINKS) if (l.probe) paths.add(E[l.probe] || l.probe);
   const results = new Map();
   const entry = { at: 0 };
-  entry.ready = Promise.all([getJSON("/api/stores"), ...[...paths].map(async (p) => results.set(p, await probe(p)))]).then(([stores]) => {
+  // The API's own list of routes, read once for the "SPEC" checks.
+  const routes = getJSON("/openapi.json").then((r) => (r.state === "data" ? r.data.paths : null));
+  entry.ready = Promise.all([
+    getJSON("/api/stores"),
+    ...[...paths].map(async (p) => results.set(p, await probe(p, await routes))),
+  ]).then(([stores]) => {
     entry.at = Date.now();
     return { results, stores: stores.state === "data" ? stores.data : [] };
   });
@@ -363,7 +381,7 @@ export function mountArchitecture(root) {
   function countText(pid, st) {
     const p = S.parts[pid];
     if (st === "checking") return { text: "", cls: "" };
-    if (!p.checks && st !== "connected") return { text: "", cls: st, sub: st === "missing" ? "Not connected" : STATUS_TEXT[st] };
+    if (!p.checks && st !== "connected") return { text: "", cls: st, sub: p.statusText || (st === "missing" ? "Not connected" : STATUS_TEXT[st]) };
     if (!p.checks || p.countAs === "status") return { text: STATUS_TEXT[st], cls: st };
     const ok = p.checks.filter((c) => S.results.get(c.probe) === "connected").length;
     const n = `${ok} of ${p.checks.length} endpoints work`;
@@ -444,6 +462,7 @@ export function mountArchitecture(root) {
     S.intro = false;
 
     fitText(map);
+    requestAnimationFrame(() => fitText(map)); // again once the dialog has its size
     applySelection();
     summary();
     detail();
@@ -552,7 +571,10 @@ export function mountArchitecture(root) {
     else if (e.target.closest(".ad-close")) select(null);
   });
   $(".arch-refresh").addEventListener("click", () => refresh(true));
-  mq.addEventListener("change", () => S.results && draw(), { signal: ac.signal });
+  mq.addEventListener("change", () => draw(), { signal: ac.signal });
+  // The map shows at once with every part "Checking"; the live results fill it in. On the
+  // cloud the API can take ~20 s to wake up, and an empty dialog looked broken.
+  draw();
   refresh();
 }
 
@@ -561,11 +583,14 @@ export function mountArchitecture(root) {
 function fitText(map) {
   map.querySelectorAll(".nd").forEach((g) => {
     const card = g.querySelector(".nd-card").getBBox(), c = g.querySelector(".nd-c");
+    if (!card.width) return; // not laid out yet (dialog still opening): measured again next frame
     const max = g.classList.contains("hub") || !c.textContent ? card.x + card.width - 18 : c.getBBox().x - 10;
     g.querySelectorAll(".nd-t, .nd-s").forEach((t) => {
       const room = max - Number(t.getAttribute("x"));
+      const full = (t.dataset.full ||= t.textContent);
+      t.textContent = full;
       if (t.getComputedTextLength() <= room) return;
-      const full = t.textContent, cut = (n) => `${full.slice(0, n).trimEnd()}…`;
+      const cut = (n) => `${full.slice(0, n).trimEnd()}…`;
       let lo = 3, hi = full.length - 1;
       while (lo < hi) {
         const mid = (lo + hi + 1) >> 1;

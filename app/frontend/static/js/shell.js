@@ -120,7 +120,10 @@ async function checkUser() {
   if (one.state === "data") fresh = one.data;
   // 404: the user is gone. 401 / 403: there is no valid login token (expired, or signed in
   // before tokens existed), so the visitor has to sign in again.
-  else if (one.state === "error" && [401, 403, 404].includes(one.status)) fresh = null;
+  else if (one.state === "error" && [401, 403, 404].includes(one.status)) {
+    fresh = null;
+    flash(one.status === 404 ? "This account no longer exists." : "Your session ended. Log in again to see your data.", "err");
+  }
   else {
     const all = await getJSON("/api/users");
     if (all.state === "off" || all.state === "error") return; // can't check now: keep it
@@ -191,6 +194,26 @@ function toggleTheme() {
 
 // ---------- toast ----------
 let toastTimer = null;
+// A toast for the next page: survives a reload or a move to another page (sessionStorage),
+// for messages said just before the page changes ("Welcome back", "Session ended").
+const FLASH_KEY = "sd-flash";
+export function flash(message, tone = "ok") {
+  try {
+    sessionStorage.setItem(FLASH_KEY, JSON.stringify({ message, tone }));
+  } catch {
+    // private mode without storage: the message is skipped, nothing breaks
+  }
+}
+function showFlash() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(FLASH_KEY) || "null");
+    sessionStorage.removeItem(FLASH_KEY);
+    if (saved?.message) toast(saved.message, { tone: saved.tone });
+  } catch {
+    // nothing saved, or storage is off
+  }
+}
+
 export function toast(message, { tone = "ok" } = {}) {
   let host = document.querySelector(".toast-host");
   if (!host) {
@@ -235,7 +258,7 @@ export function mountShell(page) {
           <form class="search" role="search" action="/search">
             ${icon("search")}
             <label class="sr-only" for="q">Search a product</label>
-            <input id="q" name="q" type="search" placeholder="Search products" value="${escapeHTML(q)}" autocomplete="off" enterkeyhint="search">
+            <input id="q" name="q" type="search" placeholder="Search products" value="${escapeHTML(q)}" autocomplete="off" enterkeyhint="search" maxlength="120">
             <button class="clear" type="button" aria-label="Clear search" tabindex="-1">${icon("close")}</button>
           </form>
           <button class="icon-btn theme-toggle pressable" type="button" aria-label="Switch to day mode">
@@ -272,6 +295,11 @@ export function mountShell(page) {
   input.addEventListener("input", syncClear);
   syncClear();
   clear.addEventListener("click", () => {
+    // On a search results page, clearing the box also clears the results.
+    if (location.pathname.replace(/\/+$/, "") === "/search" && new URLSearchParams(location.search).get("q")) {
+      location.assign("/search");
+      return;
+    }
     input.value = "";
     syncClear();
     input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -292,6 +320,7 @@ export function mountShell(page) {
       input.focus();
     }
   });
+  showFlash();
   checkUser();
   addEventListener("storage", (e) => {
     if (e.key === USER_KEY || e.key === null) location.reload();
