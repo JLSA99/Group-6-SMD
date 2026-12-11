@@ -37,7 +37,7 @@
 .pg-hero-sub a { color: var(--hero-text); text-decoration: underline; text-underline-offset: 3px; }
 
 /* followed prices: marketplace strip on wide screens, rows on phones */
-.pg-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; padding: 8px 0 14px; }
+.pg-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; padding: 8px 0 14px; }
 .pg-tile {
   display: grid; grid-template-rows: auto auto; gap: 12px; padding: 0 0 6px; border-radius: 14px;
   transition: transform 180ms var(--ease);
@@ -59,9 +59,8 @@
   padding: 10px 8px; margin: 0 -8px; border-radius: 12px;
   transition: background-color 150ms var(--ease), transform 150ms var(--ease);
 }
-.pg-row + .pg-row { box-shadow: 0 -1px 0 var(--line); }
-a.pg-row:hover { background: var(--raised); box-shadow: none; }
-a.pg-row:hover + .pg-row { box-shadow: none; }
+/* the line between rows is in app.css (.pg-row + .pg-row) */
+a.pg-row:hover, button.pg-row:hover { background: var(--raised); }
 a.pg-row:active { transform: scale(0.99); }
 .pg-row .ph { width: 40px; height: 40px; border-radius: 12px; }
 .pg-row-main { min-width: 0; }
