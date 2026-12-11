@@ -86,20 +86,20 @@ One page per user that brings the modules together:
 
 ---
 
-## 🏗️ Architecture (planned)
+## 🏗️ Architecture
 
 ```mermaid
 flowchart LR
     U([👤 User]) --> FE
 
-    subgraph FE[🖥️ Web frontend]
+    subgraph FE[🖥️ Web frontend · nginx Container App]
         DASH[📊 Savings Dashboard]
         PAGES[One page per module]
     end
 
     FE -->|HTTP /api/...| API
 
-    subgraph API[⚙️ FastAPI application]
+    subgraph API[⚙️ FastAPI application · API Container App]
         USERS[👤 users<br/>User · PriceAlert]
         STORES[🏬 stores<br/>Store]
         PRODUCTS[📦 products<br/>Product]
@@ -108,7 +108,6 @@ flowchart LR
         PURCHASES[🧾 purchases<br/>Purchase · Budget]
     end
 
-    STORES -->|fetches offers| EXT[(🌐 Online stores)]
     STORES -->|new offers| PRICES
     PRODUCTS -->|normalized products| PRICES
     USERS -->|current best price| PRICES
@@ -118,19 +117,65 @@ flowchart LR
     USERS -. user_id .- BASKETS
     USERS -. user_id .- PURCHASES
 
-    API --> DB[(🐘 PostgreSQL)]
-    AZ[☁️ Azure] -. hosts .- API
-    CI[✅ GitHub Actions] -. tests every PR .- API
+    API --> DB[(🗄️ Azure SQL Database)]
+    CI[✅ GitHub Actions] -->|builds images| ACR[(📦 Azure Container Registry)]
+    ACR -. web image .- FE
+    ACR -. api image .- API
 
     classDef hub fill:#fde68a,stroke:#b45309,color:#000
     classDef module fill:#dbeafe,stroke:#1d4ed8,color:#000
     classDef infra fill:#e5e7eb,stroke:#4b5563,color:#000
     class PRICES hub
     class USERS,STORES,PRODUCTS,BASKETS,PURCHASES module
-    class DB,AZ,CI,EXT infra
+    class DB,ACR,CI infra
 ```
 
 <sub>Solid arrows: one module calls another module's API. Dotted lines: data linked to a user, or shared infrastructure. `prices` (yellow) is the hub most modules depend on.</sub>
+
+## ☁️ Deployment on Azure
+
+The app runs in the school resource group `rg-smd-g6` (West Europe).
+
+| Resource | Name | What it does | Monthly cost |
+|---|---|---|---|
+| Container Registry (Basic) | shoppingdetective | stores our two Docker images | about USD 5 |
+| Azure SQL Database (serverless, free offer) | shoppingdetective-sql / shopping_detective | our database, pauses when not used | free |
+| Container Apps environment + 2 apps (min 0 replicas) | API and web | run the API and the nginx frontend | free when nobody uses them |
+| Log Analytics | created with the environment | keeps the app logs | a few cents |
+| Managed identity | smd-g6-github | lets GitHub Actions sign in to Azure without a password | free |
+
+**Total: about USD 5 per month.**
+
+**Addresses:** frontend: _added after deploy_ · API: _added after deploy_
+
+**How it deploys:** every push to main runs the tests, then GitHub Actions builds the two images, pushes them to the registry tagged with the commit, and updates both Container Apps.
+
+**Commands** (values in variables, the password is never written here):
+
+```bash
+RG=rg-smd-g6
+LOCATION=westeurope
+ACR_NAME=shoppingdetective
+SQL_SERVER=shoppingdetective-sql
+DB_NAME=shopping_detective
+IDENTITY=smd-g6-github
+GH_REPO=JLSA99/Group-6-SMD
+read -s SQL_PASSWORD
+
+# Registry
+az acr create -g $RG -n $ACR_NAME --sku Basic -l $LOCATION
+
+# Database inside the free amount
+az sql server create -g $RG -n $SQL_SERVER -l $LOCATION --admin-user shopping --admin-password "$SQL_PASSWORD"
+az sql server firewall-rule create -g $RG -s $SQL_SERVER -n AllowAzure --start-ip-address 0.0.0.0 --end-ip-address 0.0.0.0
+az sql db create -g $RG -s $SQL_SERVER -n $DB_NAME --edition GeneralPurpose --compute-model Serverless --family Gen5 --capacity 2 --use-free-limit --free-limit-exhaustion-behavior AutoPause
+
+# GitHub signs in to Azure (federated credential for main)
+az identity federated-credential create -g $RG --identity-name $IDENTITY -n github-main-names --issuer https://token.actions.githubusercontent.com --subject repo:$GH_REPO:ref:refs/heads/main --audiences api://AzureADTokenExchange
+
+# Sample data
+DATABASE_URL="mssql+pymssql://shopping:$SQL_PASSWORD@$SQL_SERVER.database.windows.net/$DB_NAME" uv run python -m app.seed
+```
 
 ---
 
