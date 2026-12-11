@@ -146,8 +146,7 @@ The app runs in the school resource group `rg-smd-g6` (West Europe).
 
 **Total: about USD 5 per month.**
 
-**Addresses:** frontend: _added after deploy_ · API: _added after deploy_
-
+**Addresses:** frontend: https://shopping-web.salmonrock-e46596fb.westeurope.azurecontainerapps.io · API: https://shopping-api.salmonrock-e46596fb.westeurope.azurecontainerapps.io
 **How it deploys:** every push to main runs the tests, then GitHub Actions builds the two images, pushes them to the registry tagged with the commit, and updates both Container Apps.
 
 **Commands** (values in variables, the password is never written here):
