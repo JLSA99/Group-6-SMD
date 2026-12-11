@@ -5,6 +5,8 @@ Every route also needs the login token (app/security.py): 401 without it,
 403 when the user_id is not the signed-in user's.
 """
 
+from datetime import date, datetime, timezone
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -49,6 +51,11 @@ def get_average_price_lookup():
     return prices_client.get_average_price
 
 
+def get_today():
+    """Today's date in UTC, for the forecast of the month. Tests replace it."""
+    return datetime.now(timezone.utc).date()
+
+
 @router.get("/summary", response_model=schemas.SummaryOut)
 def month_summary(
     user_id: int,
@@ -56,10 +63,12 @@ def month_summary(
     me: int = Depends(current_user_id),
     db: Session = Depends(get_db),
     get_average_price=Depends(get_average_price_lookup),
+    today: date = Depends(get_today),
 ):
     check_user(me, user_id)
-    # /api/purchases/summary?user_id=1&month=2026-12 -> { saved, spent, budget, currency }
-    return service.month_summary(db, user_id, month, get_average_price)
+    # /api/purchases/summary?user_id=1&month=2026-12
+    # -> { saved, spent, budget, currency, prices_available, forecast, over_budget_forecast }
+    return service.month_summary(db, user_id, month, get_average_price, today)
 
 
 # ---------- Budgets ----------
