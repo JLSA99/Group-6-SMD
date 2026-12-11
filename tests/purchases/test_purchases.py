@@ -35,8 +35,15 @@ def no_real_prices():
     app.dependency_overrides.pop(get_average_price_lookup, None)
 
 
+def as_owner(client, changes):
+    """Bob's token when the data is Bob's (user 2), else the signed-in Ana's."""
+    return client.bob if changes.get("user_id") == 2 else None
+
+
 def add_purchase(client, **changes):
-    response = client.post("/api/purchases", json={**PURCHASE, **changes})
+    response = client.post(
+        "/api/purchases", json={**PURCHASE, **changes}, headers=as_owner(client, changes)
+    )
     assert response.status_code == 201
     return response.json()
 
@@ -110,7 +117,8 @@ def test_list_needs_a_user_id(client):
 
 
 def test_list_of_a_user_without_purchases_is_empty(client):
-    assert client.get("/api/purchases", params={"user_id": 5}).json() == []
+    response = client.get("/api/purchases", params={"user_id": 2}, headers=client.bob)
+    assert response.json() == []
 
 
 def test_list_can_filter_by_month(client):
@@ -146,9 +154,10 @@ def test_unknown_purchase_is_404(client):
 def test_a_purchase_of_another_user_is_404(client):
     created = add_purchase(client, user_id=1)
     url = f"/api/purchases/{created['id']}"
-    assert client.get(url, params={"user_id": 2}).status_code == 404
-    assert client.patch(url, params={"user_id": 2}, json={"price_paid": "1.00"}).status_code == 404
-    assert client.delete(url, params={"user_id": 2}).status_code == 404
+    bob = {"params": {"user_id": 2}, "headers": client.bob}
+    assert client.get(url, **bob).status_code == 404
+    assert client.patch(url, json={"price_paid": "1.00"}, **bob).status_code == 404
+    assert client.delete(url, **bob).status_code == 404
     # Nothing changed for the owner.
     assert client.get(url, params={"user_id": 1}).json()["price_paid"] == "899.00"
 
@@ -190,7 +199,7 @@ def test_delete_purchase(client):
 
 def add_budget(client, **changes):
     data = {"user_id": 1, "month": "2026-12", "amount": "500.00", **changes}
-    response = client.post("/api/purchases/budgets", json=data)
+    response = client.post("/api/purchases/budgets", json=data, headers=as_owner(client, changes))
     assert response.status_code == 201
     return response.json()
 
@@ -263,9 +272,10 @@ def test_update_budget_with_a_wrong_amount_is_422(client):
 def test_budget_of_another_user_is_404(client):
     created = add_budget(client, user_id=1)
     url = f"/api/purchases/budgets/{created['id']}"
-    assert client.get(url, params={"user_id": 2}).status_code == 404
-    assert client.patch(url, params={"user_id": 2}, json={"amount": "1.00"}).status_code == 404
-    assert client.delete(url, params={"user_id": 2}).status_code == 404
+    bob = {"params": {"user_id": 2}, "headers": client.bob}
+    assert client.get(url, **bob).status_code == 404
+    assert client.patch(url, json={"amount": "1.00"}, **bob).status_code == 404
+    assert client.delete(url, **bob).status_code == 404
 
 
 def test_unknown_budget_is_404(client):
