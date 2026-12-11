@@ -129,7 +129,8 @@ def test_cheapest_of_an_empty_list(client, fake_data):
 
 def test_cheapest_of_another_users_list_is_not_found(client, fake_data):
     list_id = client.post("/api/baskets", json={"user_id": 1, "name": "Mine"}).json()["id"]
-    assert client.get(f"/api/baskets/{list_id}/cheapest?user_id=2").status_code == 404
+    url = f"/api/baskets/{list_id}/cheapest?user_id=2"
+    assert client.get(url, headers=client.bob).status_code == 404
 
 
 def test_cheapest_when_prices_are_down_is_503(client):
