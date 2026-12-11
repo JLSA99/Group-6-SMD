@@ -77,10 +77,11 @@ async function loadSummary() {
     $("budget").innerHTML = `<div class="hero-note">${summary.state === "off" ? `Purchases not connected yet · ${OWNERS.tomas}` : escapeHTML(summary.message)}</div>`;
     return;
   }
-  const { saved, spent, budget: amount, currency, prices_available } = summary.data;
+  const { saved, spent, budget: amount, currency, prices_available, forecast, over_budget_forecast } = summary.data;
   $("saved").innerHTML = prices_available ? bigMoney(saved, currency) : "–";
   $("saved").classList.remove("out");
   $("budget").innerHTML = budgetBar({ spent, amount, currency }) +
+    forecastNote({ spent, forecast, amount, over: over_budget_forecast, currency }) +
     (prices_available ? "" : `<div class="hero-note">Prices are not available right now, so savings cannot be shown.</div>`);
 }
 
@@ -93,6 +94,14 @@ function budgetBar({ spent, amount, currency }) {
     <div class="budget-row"><span>Budget</span><span><b>${money(spent, currency)}</b> of ${money(amount, currency)} spent</span></div>
     <div class="bar" role="progressbar" aria-label="Budget spent" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(share * 100)}"><i style="transform:scaleX(${share})"></i></div>
     <div class="budget-row"><span></span><span>${left >= 0 ? `${money(left, currency)} left` : `${money(-left, currency)} over budget`}</span></div></div>`;
+}
+
+// The month-end forecast, only while it says more than what is already spent.
+function forecastNote({ spent, forecast, amount, over, currency }) {
+  if (forecast === undefined || Number(forecast) === Number(spent)) return "";
+  const pace = `At this pace: ${money(forecast, currency)} by the end of ${monthName(month)}`;
+  if (over) return `<div class="hero-note">${pace} · ${money(Number(forecast) - Number(amount), currency)} over budget by month end</div>`;
+  return `<div class="hero-note">${pace}${Number(amount) > 0 ? " · on track" : ""}</div>`;
 }
 
 function openBudgetForm() {

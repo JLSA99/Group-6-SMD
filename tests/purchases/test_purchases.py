@@ -4,13 +4,14 @@ purchases asks prices over HTTP (app/purchases/prices_client.py). The tests repl
 that lookup with fake average prices, so nothing touches the network.
 """
 
+from datetime import date
 from decimal import Decimal
 
 import pytest
 
 from app.main import app
 from app.purchases import prices_client
-from app.purchases.router import get_average_price_lookup
+from app.purchases.router import get_average_price_lookup, get_today
 
 PURCHASE = {
     "user_id": 1,
@@ -33,6 +34,14 @@ def no_real_prices():
     use_prices({})
     yield
     app.dependency_overrides.pop(get_average_price_lookup, None)
+
+
+@pytest.fixture(autouse=True)
+def fixed_today():
+    # The forecast depends on today: the tests run on 10 Dec 2026, day 10 of 31.
+    app.dependency_overrides[get_today] = lambda: date(2026, 12, 10)
+    yield
+    app.dependency_overrides.pop(get_today, None)
 
 
 def as_owner(client, changes):
@@ -312,6 +321,9 @@ def test_summary_of_saved_spent_and_budget(client):
         "budget": "1500.00",
         "currency": "EUR",
         "prices_available": True,
+        # 944.50 in 10 days, at that pace for the 31 days of December.
+        "forecast": "2927.95",
+        "over_budget_forecast": True,
     }
 
 
@@ -322,6 +334,8 @@ def test_summary_without_purchases_or_budget_is_all_zero(client):
         "budget": "0.00",
         "currency": "EUR",
         "prices_available": True,
+        "forecast": "0.00",
+        "over_budget_forecast": False,
     }
 
 
@@ -386,3 +400,27 @@ def test_summary_needs_user_id_and_a_valid_month(client):
     assert client.get("/api/purchases/summary", params={"month": "2026-12"}).status_code == 422
     assert client.get("/api/purchases/summary", params={"user_id": 1}).status_code == 422
     assert summary(client, month="2026-13").status_code == 422
+
+
+# ---------- Forecast of the month ----------
+
+
+def test_forecast_under_budget_is_on_track(client):
+    add_budget(client, amount="1000.00")
+    add_purchase(client, price_paid="100.00")
+    body = summary(client).json()
+    assert body["forecast"] == "310.00"  # 100 in 10 days -> 310 in 31
+    assert body["over_budget_forecast"] is False
+
+
+def test_forecast_of_a_past_month_is_what_was_spent(client):
+    add_budget(client, month="2026-11", amount="50.00")
+    add_purchase(client, price_paid="80.00", purchased_at="2026-11-10T00:00:00Z")
+    body = summary(client, month="2026-11").json()
+    assert body["forecast"] == "80.00"
+    assert body["over_budget_forecast"] is True
+
+
+def test_no_budget_is_never_over_budget(client):
+    add_purchase(client, price_paid="5000.00")
+    assert summary(client).json()["over_budget_forecast"] is False

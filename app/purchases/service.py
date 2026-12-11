@@ -3,8 +3,9 @@
 Every function takes a user_id, so a user can only see and change their own records.
 """
 
+import calendar
 from datetime import datetime, timezone
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from sqlalchemy.orm import Session
 
@@ -139,7 +140,7 @@ def delete_budget(db: Session, budget):
 # ---------- Summary of a month ----------
 
 
-def month_summary(db: Session, user_id, month, get_average_price):
+def month_summary(db: Session, user_id, month, get_average_price, today=None):
     """What a user spent and saved in a month, and the budget of that month.
 
     spent: the sum of the prices paid.
@@ -151,6 +152,7 @@ def month_summary(db: Session, user_id, month, get_average_price):
     purchases = list_purchases(db, user_id, month)
     spent = sum((purchase.price_paid for purchase in purchases), ZERO)
     budget = get_budget_of_month(db, user_id, month)
+    budget_amount = budget.amount if budget is not None else ZERO
 
     try:
         saved = total_saved(purchases, get_average_price)
@@ -162,9 +164,32 @@ def month_summary(db: Session, user_id, month, get_average_price):
     return {
         "saved": saved,
         "spent": spent,
-        "budget": budget.amount if budget is not None else ZERO,
+        "budget": budget_amount,
         "currency": CURRENCY,
         "prices_available": prices_available,
+        **forecast_of_month(spent, budget_amount, month, today),
+    }
+
+
+def forecast_of_month(spent, budget, month, today=None):
+    """What the month will have cost if the user keeps buying at the same pace.
+
+    Current month: spent / days gone by (today included) * days in the month.
+    Past month: what was spent, since it is over. Future month: what is already
+    recorded for it. over_budget_forecast is only True when there is a budget.
+    """
+    today = today or datetime.now(timezone.utc).date()
+    year, number = (int(part) for part in month.split("-"))
+    days_in_month = calendar.monthrange(year, number)[1]
+    if (today.year, today.month) == (year, number):
+        forecast = (spent * days_in_month / today.day).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
+    else:
+        forecast = spent
+    return {
+        "forecast": forecast,
+        "over_budget_forecast": budget > ZERO and forecast > budget,
     }
 
 

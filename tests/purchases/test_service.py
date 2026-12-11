@@ -1,6 +1,6 @@
 """The logic of purchases without HTTP: month ranges and the savings calculation."""
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from decimal import Decimal
 from types import SimpleNamespace
 
@@ -63,3 +63,35 @@ def test_prices_down_stops_the_calculation():
 
     with pytest.raises(prices_client.PricesUnavailable):
         service.total_saved([purchase(1, "5.00")], prices_down)
+
+
+# ---------- Forecast of the month (no database needed) ----------
+
+
+def test_forecast_on_the_first_day_projects_the_whole_month():
+    result = service.forecast_of_month(
+        Decimal("10.00"), Decimal("0.00"), "2027-02", today=date(2027, 2, 1)
+    )
+    assert result == {"forecast": Decimal("280.00"), "over_budget_forecast": False}
+
+
+def test_forecast_on_the_last_day_is_what_was_spent():
+    result = service.forecast_of_month(
+        Decimal("310.00"), Decimal("300.00"), "2026-12", today=date(2026, 12, 31)
+    )
+    assert result == {"forecast": Decimal("310.00"), "over_budget_forecast": True}
+
+
+def test_forecast_of_a_future_month_is_what_is_recorded():
+    result = service.forecast_of_month(
+        Decimal("20.00"), Decimal("100.00"), "2027-03", today=date(2026, 12, 10)
+    )
+    assert result == {"forecast": Decimal("20.00"), "over_budget_forecast": False}
+
+
+def test_forecast_rounds_to_the_cent():
+    # 10.00 in 3 days -> 10 * 31 / 3 = 103.333... -> 103.33
+    result = service.forecast_of_month(
+        Decimal("10.00"), Decimal("0.00"), "2026-12", today=date(2026, 12, 3)
+    )
+    assert result["forecast"] == Decimal("103.33")

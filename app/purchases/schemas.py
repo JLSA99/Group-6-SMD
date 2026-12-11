@@ -105,3 +105,8 @@ class SummaryOut(BaseModel):
     currency: str
     # False when prices could not be reached: `saved` is then 0.00, not a real result.
     prices_available: bool
+    # What the month will have cost at the pace of the days gone by: for the current
+    # month, spent / days so far * days in the month; for a past month, what was spent.
+    forecast: Decimal
+    # True when there is a budget and the forecast goes over it.
+    over_budget_forecast: bool

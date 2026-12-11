@@ -262,7 +262,7 @@ Rules:
 | GET | `/api/purchases/budgets/{id}?user_id=` | one budget, 404 if unknown or not the user's |
 | PATCH | `/api/purchases/budgets/{id}?user_id=` | change the `amount` |
 | DELETE | `/api/purchases/budgets/{id}?user_id=` | delete a budget → 204 |
-| GET | `/api/purchases/summary?user_id=&month=` | `saved`, `spent`, `budget`, `currency` and `prices_available` of a month |
+| GET | `/api/purchases/summary?user_id=&month=` | `saved`, `spent`, `budget`, `currency`, `prices_available`, `forecast` and `over_budget_forecast` of a month |
 
 ### Summary of a month
 
@@ -273,6 +273,9 @@ Rules:
 - `budget` is the budget of that month, `0.00` if there is none.
 - If `prices` cannot be reached, the answer is still 200 with `spent` and `budget`, but
   `saved` is `0.00` and `prices_available` is `false`.
+- `forecast` is where the month is heading: for the current month, *spent ÷ days gone by
+  (today included) × days in the month*; for a past or future month, what was spent.
+  `over_budget_forecast` is `true` when there is a budget and the forecast is above it.
 
 ### How `purchases` talks to other modules
 
