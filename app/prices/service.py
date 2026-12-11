@@ -130,6 +130,7 @@ def price_stats(db: Session, product_id, days=30):
         at_start = lowest_of(latest_per_store(offers, first_time))
 
     change_percent = to_cents((current.price - at_start.price) / at_start.price * 100)
+    best = best_price_over_time(offers, in_period, start, now)
 
     return schemas.PriceStats(
         product_id=product_id,
@@ -140,4 +141,40 @@ def price_stats(db: Session, product_id, days=30):
         max=max(prices),
         average=to_cents(sum(prices) / len(prices)),
         change_percent=change_percent,
+        lowest_min=min(price for _, price in best),
+        lowest_max=max(price for _, price in best),
+        lowest_average=time_weighted_average(best, now),
     )
+
+
+def best_price_over_time(offers, in_period, start, now):
+    """The best price (cheapest current offer) at the start of the period and after each
+    reading in it, as [(moment, price)], oldest first.
+
+    A store's price stays valid until its next reading, so this is the price a shopper
+    could have paid at each moment. Without a price at the start, it begins at the first reading.
+    """
+    points = []
+    at_start = lowest_of(latest_per_store(offers, start))
+    if at_start is not None:
+        points.append((start, at_start.price))
+    for offer in in_period:
+        moment = as_utc(offer.observed_at)
+        points.append((moment, lowest_of(latest_per_store(offers, moment)).price))
+    if not points:  # no reading in the period and none before it
+        points.append((now, lowest_of(latest_per_store(offers, now)).price))
+    return points
+
+
+def time_weighted_average(points, now):
+    """Average of a price that holds from each point until the next one (the last until now).
+
+    Example: 10.00 for 10 days, then 8.00 for 20 days -> (100 + 160) / 30 = 8.67.
+    """
+    total_seconds = (now - points[0][0]).total_seconds()
+    if total_seconds <= 0:
+        return to_cents(points[-1][1])
+    weighted = Decimal(0)
+    for (moment, price), (next_moment, _) in zip(points, points[1:] + [(now, None)]):
+        weighted += price * Decimal((next_moment - moment).total_seconds())
+    return to_cents(weighted / Decimal(total_seconds))

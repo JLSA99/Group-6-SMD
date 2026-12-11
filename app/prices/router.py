@@ -1,6 +1,6 @@
 """Routes of the prices module, all under /api/prices."""
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -10,6 +10,10 @@ router = APIRouter(prefix="/api/prices", tags=["prices"])
 
 NO_PRICES = "This product has no prices yet"
 NO_OFFER = "Price offer not found"
+# Ids fit the database's INTEGER column; a larger number in a URL is a 422, not a 500.
+MAX_ID = 2_147_483_647
+ProductId = Query(ge=1, le=MAX_ID)
+OfferId = Path(ge=1, le=MAX_ID)
 
 
 def exists_lookups():
@@ -41,8 +45,8 @@ def create_offer(
 
 @router.get("/offers", response_model=list[schemas.PriceOfferOut])
 def list_offers(
-    product_id: int | None = None,
-    store_id: int | None = None,
+    product_id: int | None = Query(default=None, ge=1, le=MAX_ID),
+    store_id: int | None = Query(default=None, ge=1, le=MAX_ID),
     db: Session = Depends(get_db),
 ):
     # Optional filters: /api/prices/offers?product_id=1&store_id=2
@@ -51,7 +55,7 @@ def list_offers(
 
 
 @router.get("/offers/lowest", response_model=schemas.PriceOfferOut)
-def lowest_offer(product_id: int, db: Session = Depends(get_db)):
+def lowest_offer(product_id: int = ProductId, db: Session = Depends(get_db)):
     # /api/prices/offers/lowest?product_id=1 -> the cheapest current offer
     offer = service.lowest_offer(db, product_id)
     if offer is None:
@@ -61,7 +65,7 @@ def lowest_offer(product_id: int, db: Session = Depends(get_db)):
 
 @router.get("/offers/stats", response_model=schemas.PriceStats)
 def price_stats(
-    product_id: int,
+    product_id: int = ProductId,
     days: int = Query(default=30, ge=1, le=365),
     db: Session = Depends(get_db),
 ):
@@ -84,16 +88,23 @@ def offer_or_404(db, offer_id):
 
 
 @router.get("/offers/{offer_id:int}", response_model=schemas.PriceOfferOut)
-def read_offer(offer_id: int, db: Session = Depends(get_db)):
+def read_offer(offer_id: int = OfferId, db: Session = Depends(get_db)):
     return offer_or_404(db, offer_id)
 
 
 @router.patch("/offers/{offer_id:int}", response_model=schemas.PriceOfferOut)
-def update_offer(offer_id: int, data: schemas.PriceOfferUpdate, db: Session = Depends(get_db)):
+def update_offer(
+    data: schemas.PriceOfferUpdate,
+    offer_id: int = OfferId,
+    db: Session = Depends(get_db),
+):
     # For example {"price": "1.79"} to correct a price that was read wrong.
     return service.update_offer(db, offer_or_404(db, offer_id), data)
 
 
 @router.delete("/offers/{offer_id:int}", status_code=204)
-def delete_offer(offer_id: int, db: Session = Depends(get_db)):
+def delete_offer(
+    offer_id: int = OfferId,
+    db: Session = Depends(get_db),
+):
     service.delete_offer(db, offer_or_404(db, offer_id))

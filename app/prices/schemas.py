@@ -35,10 +35,11 @@ UtcDatetime = Annotated[datetime, AfterValidator(as_utc)]
 
 
 class PriceOfferCreate(BaseModel):
-    product_id: int = Field(gt=0)
-    store_id: int = Field(gt=0)
+    product_id: int = Field(gt=0, le=2_147_483_647)
+    store_id: int = Field(gt=0, le=2_147_483_647)
     price: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
-    currency: str = Field(default="EUR", min_length=3, max_length=3)
+    # Three letters, like EUR: anything else would break the price formatting on the pages.
+    currency: str = Field(default="EUR", pattern=r"^[A-Za-z]{3}$")
     url: str | None = Field(default=None, max_length=500)
     # When the price was seen in the store. Empty means "now".
     # The stores module sends it when it reads prices, and sample data uses it
@@ -54,7 +55,7 @@ class PriceOfferUpdate(BaseModel):
     """
 
     price: Decimal | None = Field(default=None, gt=0, max_digits=12, decimal_places=2)
-    currency: str | None = Field(default=None, min_length=3, max_length=3)
+    currency: str | None = Field(default=None, pattern=r"^[A-Za-z]{3}$")
     url: str | None = Field(default=None, max_length=500)  # null removes the link
     observed_at: Annotated[UtcDatetime | None, AfterValidator(not_in_the_future)] = None
 
@@ -95,3 +96,9 @@ class PriceStats(BaseModel):
     # Change of the lowest price from the start of the period until now, in %.
     # Negative means the product got cheaper.
     change_percent: Decimal
+    # The best price (cheapest store at each moment) over the period: lowest and highest
+    # it was, and its time-weighted average. "Good time to buy" compares
+    # current_lowest with lowest_average: like with like, not with every store's price.
+    lowest_min: Decimal
+    lowest_max: Decimal
+    lowest_average: Decimal
