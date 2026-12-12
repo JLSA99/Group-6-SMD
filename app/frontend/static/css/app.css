@@ -378,6 +378,10 @@ body.sheet-open .sheet { transform: none; visibility: visible; transition-delay:
 .ph.loaded { background: oklch(0.97 0.003 270); } /* real photos keep their light backdrop */
 .ph-fallback { font-size: 13px; font-weight: 600; color: var(--img-text); transition: opacity 200ms var(--ease); }
 .ph.loaded .ph-fallback { opacity: 0; }
+/* Our own pictures (media.js OWN_PHOTOS) have their own grey backdrop: fill the tile edge to
+   edge, so no lighter band shows around them. html prefix: wins over the page styles. */
+html .ph.own img { object-fit: cover; padding: 0; }
+html .ph.own.loaded { background: oklch(0.89 0.003 270); }
 .ph-sm { width: 40px; height: 40px; border-radius: 50%; }
 .ph-sm img { padding: 6%; }
 .ph-md { width: 64px; height: 64px; border-radius: 16px; }
