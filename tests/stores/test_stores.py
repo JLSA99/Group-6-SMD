@@ -192,6 +192,11 @@ def sign_in_for_prices(client):
     client.headers["Authorization"] = f"Bearer {response.json()['token']}"
 
 
+# Adding a product needs a signed-in user (products module), so the tests that add
+# products through the products API sign in first, the same way as for prices.
+sign_in_for_products = sign_in_for_prices
+
+
 # Calculated result: share of best prices
 # Step 16: A helper that saves the price of one product in one store through the API,
 # and checks that it was created (201).
@@ -283,6 +288,7 @@ def test_fetch_prices_saves_known_products(client, monkeypatch):
     ]
     monkeypatch.setattr(connector, "read_sample_prices", lambda store_name: fake_rows)
     create_store(client, name="Amazon")
+    sign_in_for_products(client)
     client.post("/api/products", json={"name": "Phone", "ean": "1111111111111"})
 
     response = client.post("/api/stores/1/fetch-prices")
@@ -300,6 +306,7 @@ def test_fetch_prices_twice_does_not_repeat(client, monkeypatch):
     fake_rows = [{"ean": "1111111111111", "price": "10.00"}]
     monkeypatch.setattr(connector, "read_sample_prices", lambda store_name: fake_rows)
     create_store(client, name="Amazon")
+    sign_in_for_products(client)
     client.post("/api/products", json={"name": "Phone", "ean": "1111111111111"})
 
     assert client.post("/api/stores/1/fetch-prices").json()["prices_saved"] == 1
@@ -359,6 +366,7 @@ def test_fetch_prices_from_ebay(client, monkeypatch):
     use_fake_ebay(monkeypatch)
     create_store(client, name="eBay", website="https://www.ebay.es")
     create_store(client, name="Amazon", website="https://www.amazon.es")
+    sign_in_for_products(client)
     client.post("/api/products", json={"name": "iPhone 17", "ean": "0195950643701"})
 
     response = client.post("/api/stores/1/fetch-prices", params={"source": "ebay"})
@@ -389,6 +397,7 @@ def test_ebay_skips_a_failed_search(monkeypatch):
 # Step 27b: A helper that adds products 1, 2, ... through the products API,
 # because the basket only accepts products that exist.
 def add_products(client, count):
+    sign_in_for_products(client)
     for number in range(1, count + 1):
         client.post("/api/products", json={"name": f"Product {number}"})
 

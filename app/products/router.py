@@ -5,11 +5,16 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.products import schemas, service
+from app.security import current_user_id
 
 router = APIRouter(prefix="/api/products", tags=["products"])
 
 NOT_FOUND = "Product not found"
 EAN_TAKEN = "A product with this EAN already exists"
+
+# Reading the catalogue, searching and matching are public. Adding, changing or deleting a
+# product needs a signed-in user (any user, 401 without a token): the catalogue is shared,
+# so anyone on the internet could otherwise change it for everyone.
 
 
 def _product_or_404(db, product_id):
@@ -20,7 +25,11 @@ def _product_or_404(db, product_id):
 
 
 @router.post("", response_model=schemas.ProductOut, status_code=201)
-def create_product(data: schemas.ProductCreate, db: Session = Depends(get_db)):
+def create_product(
+    data: schemas.ProductCreate,
+    me: int = Depends(current_user_id),
+    db: Session = Depends(get_db),
+):
     # Two products cannot have the same EAN.
     try:
         return service.create_product(db, data)
@@ -61,7 +70,12 @@ def read_product(product_id: int, db: Session = Depends(get_db)):
 
 
 @router.patch("/{product_id:int}", response_model=schemas.ProductOut)
-def update_product(product_id: int, data: schemas.ProductUpdate, db: Session = Depends(get_db)):
+def update_product(
+    product_id: int,
+    data: schemas.ProductUpdate,
+    me: int = Depends(current_user_id),
+    db: Session = Depends(get_db),
+):
     # Only the fields in the body change. An unknown id is 404.
     product = _product_or_404(db, product_id)
     try:
@@ -71,5 +85,9 @@ def update_product(product_id: int, data: schemas.ProductUpdate, db: Session = D
 
 
 @router.delete("/{product_id:int}", status_code=204)
-def delete_product(product_id: int, db: Session = Depends(get_db)):
+def delete_product(
+    product_id: int,
+    me: int = Depends(current_user_id),
+    db: Session = Depends(get_db),
+):
     service.delete_product(db, _product_or_404(db, product_id))
