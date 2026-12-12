@@ -5,12 +5,12 @@ Sign-up and login are open. Everything else needs the token they return
 signed-in user's own data: 401 without a valid token, 403 for another user's data.
 """
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.security import check_user, create_token, current_user_id
-from app.users import prices_client, products_client, schemas, service
+from app.users import account_data_client, prices_client, products_client, schemas, service
 
 router = APIRouter(prefix="/api/users", tags=["users"])
 
@@ -202,8 +202,29 @@ def update_user(
     return service.update_user(db, user, data)
 
 
+def account_data_remover():
+    """How users removes the user's data in other modules. Tests replace it with a fake."""
+    return account_data_client.delete_account_data
+
+
 @router.delete("/{user_id:int}", status_code=204)
-def delete_user(user_id: int, me: int = Depends(current_user_id), db: Session = Depends(get_db)):
-    # Also deletes the user's price alerts.
+def delete_user(
+    user_id: int,
+    me: int = Depends(current_user_id),
+    authorization: str = Header(default=""),
+    db: Session = Depends(get_db),
+    delete_account_data=Depends(account_data_remover),
+):
+    # Deletes the account, its price alerts and, through their API, the user's
+    # purchases, budgets and shopping lists.
     check_user(me, user_id)
-    service.delete_user(db, user_or_404(db, user_id))
+    user = user_or_404(db, user_id)
+    # The other modules go first: if one fails, the account stays and the user can try
+    # again (with the account already gone, nobody could delete what is left).
+    try:
+        delete_account_data(user.id, authorization)
+    except account_data_client.AccountDataUnavailable as error:
+        raise HTTPException(
+            status_code=503, detail="The account was not deleted. Try again in a moment"
+        ) from error
+    service.delete_user(db, user)
