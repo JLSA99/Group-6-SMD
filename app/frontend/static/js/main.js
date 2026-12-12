@@ -17,8 +17,9 @@ const PAGES = {
 function pageFor(path) {
   const clean = path.length > 1 ? path.replace(/\/+$/, "") : path;
   if (PAGES[clean]) return PAGES[clean];
-  if (/^\/product\/[1-9]\d*$/.test(clean)) return "product";
-  return "home";
+  const product = clean.match(/^\/product\/([1-9]\d{0,9})$/);
+  if (product && Number(product[1]) <= 2147483647) return "product";
+  return "notfound";
 }
 
 import(`./pages/${pageFor(location.pathname)}.js`);

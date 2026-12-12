@@ -43,6 +43,8 @@
 /* ---------- two columns under the header ---------- */
 .pdp-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 20px; align-items: start; }
 .pdp-col { display: grid; gap: 20px; min-width: 0; }
+/* Cards size their rows by their own width (two columns on a laptop leave them narrow). */
+.pdp-col > .card { container-type: inline-size; }
 .card h2, .chart-top h2 { font-size: 15.5px; font-weight: 600; }
 .pdp-grid .card { padding-bottom: 16px; }
 
@@ -79,8 +81,8 @@ a.offer:hover .offer-go svg { transform: translate(2px, -2px); }
 
 /* ---------- price by store ---------- */
 .bars { list-style: none; padding: 0; display: grid; gap: 14px; padding-top: 8px; }
-.bar-row { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: 12px; align-items: center; font-size: 13.5px; }
-.bar-name { color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar-row { display: grid; grid-template-columns: 8.5em minmax(0, 1fr) auto; gap: 12px; align-items: center; font-size: 13.5px; }
+.bar-name { color: var(--text); overflow-wrap: anywhere; }
 .bar-track { height: 10px; border-radius: 5px; background: var(--raised); overflow: hidden; }
 .bar-track i {
   display: block; width: 100%; height: 100%; border-radius: 5px; background: var(--faint);
@@ -144,6 +146,21 @@ a.offer:hover .offer-go svg { transform: translate(2px, -2px); }
 .sk-card.tall { height: 300px; }
 [aria-busy="true"] .pdp-info { gap: 16px; }
 
+/* Narrow compare-stores card (laptops, where the page has two columns): the link becomes
+   an icon button, so the store name and price never run into each other. */
+@container (max-width: 600px) {
+  .offer { grid-template-columns: 44px minmax(0, 1fr) auto 44px; gap: 12px; }
+  .offer-go { min-width: 44px; min-height: 44px; justify-content: center; padding: 0; border-radius: 22px; }
+  .offer-go .go-text { display: none; }
+  .offer-go.none { display: none; }
+  .offer-name { flex-wrap: wrap; gap: 2px 8px; }
+  .offer-meta { white-space: normal; }
+}
+@container (max-width: 420px) {
+  .bar-row { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; }
+  .bar-track { grid-column: 1 / -1; order: 3; }
+}
+
 /* ---------- tablets and phones ---------- */
 @media (max-width: 960px) {
   .pdp-grid { grid-template-columns: minmax(0, 1fr); }
@@ -162,7 +179,8 @@ a.offer:hover .offer-go svg { transform: translate(2px, -2px); }
   .offer { grid-template-columns: 44px minmax(0, 1fr) auto 44px; }
   .offer-name { flex-wrap: wrap; gap: 2px 8px; }
   .offer-meta { white-space: normal; }
-  .bar-row { grid-template-columns: 80px minmax(0, 1fr) auto; gap: 10px; }
+  .bar-row { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; }
+  .bar-track { grid-column: 1 / -1; order: 3; }
   .bar-val { min-width: 64px; }
   .chart-card { padding: 18px 16px 8px; }
   .tab { min-width: 40px; }
@@ -172,5 +190,4 @@ a.offer:hover .offer-go svg { transform: translate(2px, -2px); }
   .offer { grid-template-columns: 40px minmax(0, 1fr) auto 44px; gap: 10px; }
   .store-tile { width: 40px; height: 40px; }
   .offer-price b { font-size: 14.5px; }
-  .bar-row { grid-template-columns: 70px minmax(0, 1fr) auto; }
 }

@@ -57,6 +57,7 @@ function iconFor(name, category) {
 // category: optional; without it the icon is guessed from the name.
 export function productImage(name, imageUrl, size = "sm", category = null) {
   const icon = iconFor(name, category);
+  imageUrl = safeHref(imageUrl); // only http(s) pictures: "javascript:" or plain text shows the icon
   const fallback = icon
     ? `<span class="ph-fallback has-icon" aria-hidden="true">${icon}</span>`
     : `<span class="ph-fallback" aria-hidden="true">${escapeHTML(initials(name))}</span>`;
@@ -90,11 +91,31 @@ export function safeHref(url) {
   return parse(url)?.href ?? null;
 }
 
+// A store's own search page (amazon.es/s?k=..., .../search.html?query=..., /buscar/?query=...):
+// it lists results, so the button says "Search at store", not "View product".
+const SEARCH_PAGE = /(^|\/)(s|search[^/]*|buscar|searchresult|search-nwx)(\/|$|\.)/i;
+const SEARCH_PARAM = /^(k|q|s|query|search|keyword)$/i;
+function isSearchPage(u) {
+  return SEARCH_PAGE.test(u.pathname) || [...u.searchParams.keys()].some((key) => SEARCH_PARAM.test(key));
+}
+
 // -> { href, exact } : exact = true when the link opens the product's own page.
+// Hosts compare without "www.": "shop.amazon.es" belongs to "www.amazon.es", "evil.example" does not.
+const bareHost = (u) => u.hostname.replace(/^www\./, "");
+function sameSite(u, storeSite) {
+  const host = bareHost(u), store = bareHost(storeSite);
+  return host === store || host.endsWith(`.${store}`);
+}
+
 export function offerLink(offer, store, productName) {
-  const u = parse(offer?.url);
+  // An offer's link is only used when it points at the store's own website. Anyone could save
+  // an offer with another address, and the button would then open a stranger's page.
+  const storeSite = parse(store?.website);
+  const own = parse(offer?.url);
+  const u = own && storeSite && sameSite(own, storeSite) ? own : null;
+  if (u && isSearchPage(u)) return { href: u.href, exact: false };
   if (u && (u.pathname.length > 1 || u.search)) return { href: u.href, exact: true };
-  const site = u || parse(store?.website);
+  const site = u || storeSite;
   if (!site) return null;
   const host = site.hostname.replace(/^www\./, "");
   const q = encodeURIComponent(productName || "");

@@ -290,12 +290,12 @@ function renderVerdict(box, s, fmt) {
 
   box.innerHTML = `
     <div class="verdict"><span class="dot ${good ? "down" : flat ? "" : "up"}"></span>
-      <span><b>${good ? "Yes, good time" : flat ? "Normal price" : "Better to wait"}</b> · ${flat ? "same as" : `${Math.abs(diff).toFixed(1)}% ${good ? "below" : "above"}`} the 30-day average (${fmt(avg)})</span></div>
+      <span><b>${good ? "Yes, good time" : flat ? "Normal price" : "Better to wait"}</b> · ${flat ? "same as" : `${Math.abs(diff).toFixed(1)}% ${good ? "below" : "above"}`} its 30-day average (${fmt(avg)})</span></div>
     <div class="range" role="img" aria-label="Today's price ${fmt(now)} is ${at} of the 30-day range, ${fmt(lo)} to ${fmt(hi)}">
       <div class="range-track"><i class="range-mark" style="left:${pos.toFixed(1)}%"></i></div>
       <div class="range-ends"><span>${fmt(lo)}<small>30-day low</small></span><span>${fmt(hi)}<small>30-day high</small></span></div>
     </div>
-    <div class="stat-row"><span class="s">30-day average</span><b>${fmt(avg)}</b></div>`;
+    <div class="stat-row"><span class="s">30-day average of the best price</span><b>${fmt(avg)}</b></div>`;
 }
 
 load();

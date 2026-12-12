@@ -64,7 +64,8 @@ a.pg-row:hover, button.pg-row:hover { background: var(--raised); }
 a.pg-row:active { transform: scale(0.99); }
 .pg-row .ph { width: 40px; height: 40px; border-radius: 12px; }
 .pg-row-main { min-width: 0; }
-.pg-row-main .t, .pg-row-main .s { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pg-row-main .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pg-row-main .s { overflow-wrap: anywhere; } /* details (stores, prices, shipping) wrap, never cut */
 .pg-row-end { text-align: right; font-size: 14.5px; font-weight: 500; white-space: nowrap; }
 .pg-row-end .s { margin-top: 2px; }
 
