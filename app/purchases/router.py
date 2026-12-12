@@ -43,6 +43,17 @@ def list_purchases(
     return service.list_purchases(db, user_id, month)
 
 
+@router.delete("", status_code=204)
+def delete_all_of_user(
+    user_id: int,
+    me: int = Depends(current_user_id),
+    db: Session = Depends(get_db),
+):
+    # For deleting an account: removes every purchase and budget of the user.
+    check_user(me, user_id)
+    service.delete_all_of_user(db, user_id)
+
+
 # ---------- Summary of a month (asks prices) ----------
 
 
