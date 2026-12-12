@@ -1,8 +1,10 @@
 // Product photos and store links, shared by every page.
 //
-// Photos: Product.image_url (products module, Jose Luis). When a product has no
-// photo, or the photo fails to load, the tile shows a line icon for its category
-// (from the category, or guessed from the name), else the product's initials.
+// Photos: Product.image_url (products module, Jose Luis) when a product has one. The 16
+// sample products have no image_url, so they use the team's own pictures in
+// static/img/products (AI illustrations, made locally; no store photos). When a product has
+// neither, or the photo fails to load, the tile shows a line icon for its category (from
+// the category, or guessed from the name), else the product's initials.
 //
 // Store links: PriceOffer.url (prices module) should be the product's own page in
 // that store. When an offer only holds the store's home page (or nothing), we link
@@ -52,17 +54,48 @@ function iconFor(name, category) {
   return key ? `<svg class="ph-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[key]}</svg>` : null;
 }
 
+// Our own pictures of the sample products, by their exact catalogue name (app/sample_products.json).
+// Each comes in two widths: 160px for rows and small tiles, 720px for the big photo.
+const OWN_PHOTOS = {
+  "Apple iPhone 17 256GB Blanco": "iphone-17-white",
+  "Samsung Galaxy S26 Ultra 12GB 256GB Negro": "galaxy-s26-ultra-black",
+  "Samsung Galaxy A57 5G 8GB 256GB Gris": "galaxy-a57-grey",
+  "Google Pixel 10a 128GB Obsidiana": "pixel-10a-obsidian",
+  "Apple AirPods Pro 3": "airpods-pro-3",
+  "Apple AirPods 4 con Cancelación Activa de Ruido": "airpods-4",
+  "Sony WH-1000XM6 Negro": "sony-wh-1000xm6-black",
+  "JBL Flip 7 Blanco": "jbl-flip-7-white",
+  "Nintendo Switch 2": "nintendo-switch-2",
+  "Sony PlayStation 5 Slim Digital Edition 825GB (chasis E)": "ps5-slim-digital",
+  "Apple iPad 11 (2025) A16 128GB WiFi Azul": "ipad-11-blue",
+  "Amazon Kindle Paperwhite (2024) 16GB Negro, con publicidad": "kindle-paperwhite-black",
+  "Amazon Echo Dot (5.ª generación) Blanco": "echo-dot-white",
+  "Logitech MX Master 3S Grafito": "mx-master-3s-graphite",
+  "Samsung 990 PRO 2TB SSD NVMe M.2": "samsung-990-pro-2tb",
+  "Philips 24E2N1100LB monitor 24 pulgadas Full HD 100 Hz": "philips-24-monitor",
+};
+
+// -> our own picture for this product at this size, or null.
+export function ownPhoto(name, size = "sm") {
+  const slug = OWN_PHOTOS[String(name || "").trim()];
+  return slug ? `/static/img/products/${slug}-${size === "lg" ? 720 : 160}.webp` : null;
+}
+
 // <img> that swaps itself for the category icon (or initials) when it can't load.
 // size: "sm" (40px round, rows), "md" (64px rounded square), "lg" (card / hero photo).
 // category: optional; without it the icon is guessed from the name.
 export function productImage(name, imageUrl, size = "sm", category = null) {
   const icon = iconFor(name, category);
-  imageUrl = safeHref(imageUrl); // only http(s) pictures: "javascript:" or plain text shows the icon
+  // Only http(s) pictures: "javascript:" or plain text shows the icon. No usable image_url:
+  // our own picture of the product, if it is one of the sample products.
+  const own = !safeHref(imageUrl) && ownPhoto(name, size);
+  imageUrl = safeHref(imageUrl) || own;
   const fallback = icon
     ? `<span class="ph-fallback has-icon" aria-hidden="true">${icon}</span>`
     : `<span class="ph-fallback" aria-hidden="true">${escapeHTML(initials(name))}</span>`;
   if (!imageUrl) return `<div class="ph ph-${size}">${fallback}</div>`;
-  return `<div class="ph ph-${size}"><img src="${escapeHTML(imageUrl)}" alt="" loading="lazy" decoding="async"
+  // Our own pictures fill the tile edge to edge (class "own"); store photos keep a margin.
+  return `<div class="ph ph-${size}${own ? " own" : ""}"><img src="${escapeHTML(imageUrl)}" alt="" loading="lazy" decoding="async"
     onload="this.parentNode.classList.add('loaded')"
     onerror="this.parentNode.classList.add('broken');this.remove()">${fallback}</div>`;
 }
