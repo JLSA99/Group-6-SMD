@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.prices import clients, schemas, service
+from app.security import current_user_id
 
 router = APIRouter(prefix="/api/prices", tags=["prices"])
 
@@ -21,9 +22,14 @@ def exists_lookups():
     return {"product": clients.product_exists, "store": clients.store_exists}
 
 
+# Reading prices is public. Adding, correcting or deleting one needs a signed-in user (any
+# user, 401 without a token): a fake price would set off everyone's alerts and savings.
+
+
 @router.post("/offers", response_model=schemas.PriceOfferOut, status_code=201)
 def create_offer(
     offer: schemas.PriceOfferCreate,
+    me: int = Depends(current_user_id),
     db: Session = Depends(get_db),
     exists=Depends(exists_lookups),
 ):
@@ -96,6 +102,7 @@ def read_offer(offer_id: int = OfferId, db: Session = Depends(get_db)):
 def update_offer(
     data: schemas.PriceOfferUpdate,
     offer_id: int = OfferId,
+    me: int = Depends(current_user_id),
     db: Session = Depends(get_db),
 ):
     # For example {"price": "1.79"} to correct a price that was read wrong.
@@ -105,6 +112,7 @@ def update_offer(
 @router.delete("/offers/{offer_id:int}", status_code=204)
 def delete_offer(
     offer_id: int = OfferId,
+    me: int = Depends(current_user_id),
     db: Session = Depends(get_db),
 ):
     service.delete_offer(db, offer_or_404(db, offer_id))
