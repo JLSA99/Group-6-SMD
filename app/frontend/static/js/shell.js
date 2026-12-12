@@ -240,8 +240,8 @@ export function toast(message, { tone = "ok" } = {}) {
 }
 
 const LOGO =
-  // A price tag whose hole is a magnifying lens: shopping + detective. The lens is the accent.
-  '<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 3.5h9a2 2 0 0 1 2 2v9L13.4 25.6a1.5 1.5 0 0 1-2.1 0l-8.9-8.9a1.5 1.5 0 0 1 0-2.1z"/><circle cx="18.3" cy="9.7" r="2.6" stroke="var(--accent)"/><path d="m20.2 11.6 1.9 1.9" stroke="var(--accent)"/></svg>';
+  // A price tag; its hole is the accent dot.
+  '<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 3.5h9a1 1 0 0 1 1 1v9L13 25a1.4 1.4 0 0 1-2 0l-8-8a1.4 1.4 0 0 1 0-2z"/><circle cx="19.5" cy="8.5" r="1.5" fill="var(--accent)" stroke="none"/></svg>';
 
 // ---------- layout ----------
 export function mountShell(page) {
