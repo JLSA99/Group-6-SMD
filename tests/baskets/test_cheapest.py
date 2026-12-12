@@ -56,6 +56,44 @@ def test_split_wins_when_each_store_is_much_cheaper_for_one_product():
     assert result["savings"] == D("22.00")
 
 
+def test_split_does_not_add_a_store_whose_shipping_eats_the_saving():
+    # The bug: each product went to its cheapest store, even when that store's shipping
+    # cost more than it saved. Three stores, all ship for 5.00, never free.
+    stores = {
+        1: {"name": "A", "shipping_cost": D("5.00"), "free_shipping_threshold": None},
+        2: {"name": "B", "shipping_cost": D("5.00"), "free_shipping_threshold": None},
+        3: {"name": "C", "shipping_cost": D("5.00"), "free_shipping_threshold": None},
+    }
+    # Product 10 only in A, product 11 only in B. Product 12: C 9.99, A 10.20.
+    prices = {
+        10: {1: D("10.00")},
+        11: {2: D("10.00")},
+        12: {3: D("9.99"), 1: D("10.20")},
+    }
+    result = cheapest_basket([(10, 1), (11, 1), (12, 1)], prices, stores)
+
+    # Cheapest store for each product would use A, B and C: 29.99 + 15.00 = 44.99.
+    # Buying 12 in A too saves C's shipping: 30.20 + 10.00 = 40.20, with 2 stores.
+    assert [s["store_name"] for s in result["split"]["stores"]] == ["A", "B"]
+    assert result["split"]["total"] == D("40.20")
+    assert result["one_store"] is None
+    assert result["best"] == "split"
+
+
+def test_split_with_free_shipping_in_one_store():
+    # A ships free from 50.00. Buying the cheap extra product in A keeps it free there.
+    stores = {
+        1: {"name": "A", "shipping_cost": D("5.00"), "free_shipping_threshold": D("50.00")},
+        2: {"name": "B", "shipping_cost": D("4.00"), "free_shipping_threshold": None},
+        3: {"name": "C", "shipping_cost": D("4.00"), "free_shipping_threshold": None},
+    }
+    prices = {10: {1: D("50.00")}, 11: {2: D("10.00")}, 12: {3: D("1.00"), 2: D("1.50")}}
+    result = cheapest_basket([(10, 1), (11, 1), (12, 1)], prices, stores)
+    # A (50.00, free) + B (11.50 + 4.00) = 65.50, instead of A + B + C = 69.00.
+    assert result["split"]["total"] == D("65.50")
+    assert len(result["split"]["stores"]) == 2
+
+
 def test_quantity_multiplies_the_price():
     prices = {10: {2: D("10.00")}}
     result = cheapest_basket([(10, 3)], prices, STORES)
