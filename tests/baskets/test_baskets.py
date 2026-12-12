@@ -1,3 +1,6 @@
+from app.baskets import models
+from app.database import SessionLocal
+
 NEW_LIST = {
     "user_id": 1,
     "name": "Christmas gifts",
@@ -111,3 +114,35 @@ def test_delete_of_another_user_is_not_found(client):
     url = f"/api/baskets/{created['id']}?user_id=2"
     assert client.delete(url, headers=client.bob).status_code == 404
     assert client.get(f"/api/baskets/{created['id']}?user_id=1").status_code == 200
+
+
+# ---------- Delete all my lists (account deletion) ----------
+
+
+def test_delete_all_my_lists(client):
+    create(client)
+    create(client, name="Groceries")
+    bobs = {"user_id": 2, "name": "Bob's list", "items": [{"product_id": 3}]}
+    assert client.post("/api/baskets", json=bobs, headers=client.bob).status_code == 201
+
+    assert client.delete("/api/baskets?user_id=1").status_code == 204
+    assert client.get("/api/baskets?user_id=1").json() == []
+    # Bob's list and its items are still there.
+    his = client.get("/api/baskets?user_id=2", headers=client.bob).json()
+    assert [(b["name"], len(b["items"])) for b in his] == [("Bob's list", 1)]
+
+
+def test_delete_all_my_lists_also_deletes_their_items(client):
+    create(client)
+    assert client.delete("/api/baskets?user_id=1").status_code == 204
+    with SessionLocal() as db:
+        assert db.query(models.ShoppingListItem).count() == 0
+
+
+def test_delete_all_my_lists_when_there_are_none(client):
+    # Account deletion can call it even if the user never made a list.
+    assert client.delete("/api/baskets?user_id=1").status_code == 204
+
+
+def test_delete_all_needs_the_user_id(client):
+    assert client.delete("/api/baskets").status_code == 422

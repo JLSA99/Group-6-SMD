@@ -63,6 +63,19 @@ def delete_list(db: Session, shopping_list):
     db.commit()
 
 
+def delete_all_lists(db: Session, user_id):
+    """Delete every list of this user and their items, for account deletion.
+
+    Each list is deleted through the session (not with a bulk delete), so the cascade
+    also removes its items. Returns how many lists were deleted.
+    """
+    lists = list_lists(db, user_id)
+    for shopping_list in lists:
+        db.delete(shopping_list)
+    db.commit()
+    return len(lists)
+
+
 # ---------- Cheapest basket (calculated result) ----------
 
 
