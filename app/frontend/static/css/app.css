@@ -18,8 +18,8 @@
   --faint: oklch(0.64 0.01 275);
   --input-line: oklch(0.5 0.01 275);
   --chip: oklch(0.27 0.008 275);
-  --accent: oklch(0.74 0.16 285);
-  --accent-soft: oklch(0.74 0.16 285 / 0.14);
+  --accent: oklch(0.79 0.16 288);
+  --accent-soft: oklch(0.79 0.16 288 / 0.16);
   --down: oklch(0.8 0.15 155);
   --up: oklch(0.79 0.13 25);
   --down-soft: oklch(0.8 0.15 155 / 0.12);
@@ -33,7 +33,7 @@
   --edge: 0 0 0 1px var(--line);
   --img-bg: oklch(0.21 0.008 275);
   --img-text: oklch(0.64 0.01 275);
-  --focus: oklch(0.74 0.16 285);
+  --focus: oklch(0.79 0.16 288);
   --radius: 16px;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -51,8 +51,8 @@
   --faint: oklch(0.52 0.01 270);
   --input-line: oklch(0.62 0.01 270);
   --chip: oklch(0.915 0.006 270);
-  --accent: oklch(0.5 0.17 275);
-  --accent-soft: oklch(0.5 0.17 275 / 0.1);
+  --accent: oklch(0.53 0.23 282);
+  --accent-soft: oklch(0.53 0.23 282 / 0.1);
   --down: oklch(0.49 0.13 155);
   --up: oklch(0.52 0.18 25);
   --down-soft: oklch(0.49 0.13 155 / 0.12);
@@ -66,7 +66,7 @@
   --edge: 0 0 0 1px var(--line);
   --img-bg: oklch(0.965 0.004 270);
   --img-text: oklch(0.46 0.012 270);
-  --focus: oklch(0.5 0.17 275);
+  --focus: oklch(0.53 0.23 282);
 }
 
 * { box-sizing: border-box; margin: 0; }
