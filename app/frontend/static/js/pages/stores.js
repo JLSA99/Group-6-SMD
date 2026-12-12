@@ -119,6 +119,13 @@ function missingText(row) {
   return `Missing ${count} product${count === 1 ? "" : "s"}`;
 }
 
+// The total of the whole basket. A store with missing products has no total (null), so we
+// say that instead of showing a price for fewer products that would look cheaper.
+function totalText(row) {
+  if (row.total === null) return "No full basket";
+  return money(row.total);
+}
+
 // When the button is pressed: read the quantities, send the basket, show one row per store.
 // The API already sorts the stores: fewest missing products first, then the cheapest total.
 async function compareBasket(event) {
@@ -144,7 +151,7 @@ async function compareBasket(event) {
             <div class="ico" aria-hidden="true">${icon("stores")}</div>
             <div class="pg-row-main"><div class="t">${escapeHTML(row.name)}</div>
             <div class="s">${missingText(row)} · Products ${money(row.subtotal)} · Shipping ${money(row.shipping)}</div></div>
-            <div class="pg-row-end">${money(row.total)}</div></div>`,
+            <div class="pg-row-end">${totalText(row)}</div></div>`,
         )
         .join("");
     },
