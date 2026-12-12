@@ -153,7 +153,6 @@ button { cursor: pointer; background: none; border: 0; }
 .nav-foot { margin-top: auto; }
 .nav-foot span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .acct-mini { display: none; }
-.help-btn { margin-left: 0; }
 
 .content { width: 100%; max-width: 1240px; padding: 8px 32px 48px; display: grid; gap: 20px; align-content: start; }
 .page-title { font-size: 24px; font-weight: 600; letter-spacing: -0.01em; padding-top: 4px; overflow-wrap: anywhere; }
@@ -533,8 +532,7 @@ html .ph.own.loaded { background: oklch(0.89 0.003 270); }
 
 /* top bar: help and (phones) account buttons */
 .top .search { min-width: 0; }
-.help-btn, .acct-mini { width: 38px; height: 38px; flex: none; background: var(--card); box-shadow: var(--edge); color: var(--text); }
-.help-btn:hover, .acct-mini:hover { background: var(--raised); }
-.help-btn svg { width: 19px; height: 19px; }
+.acct-mini { width: 38px; height: 38px; flex: none; background: var(--card); box-shadow: var(--edge); color: var(--text); }
+.acct-mini:hover { background: var(--raised); }
 @media (max-width: 768px) { .top { gap: 8px; } }
 /* Phones keep the theme toggle in the top bar too: signed-out visitors have no Account settings. */
