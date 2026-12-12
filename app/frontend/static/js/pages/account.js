@@ -3,7 +3,7 @@
 // After sign-up or login it calls setUser(user) from shell.js, so every page knows the user_id.
 
 import { escapeHTML, getJSON, setToken } from "../api.js";
-import { OWNERS, currentUser, initials, mountShell, pageHead, setTheme, setUser, storedTheme, toast } from "../shell.js";
+import { OWNERS, currentUser, flash, initials, mountShell, pageHead, setTheme, setUser, storedTheme } from "../shell.js";
 import { send } from "../slots/alert-button.js";
 
 const main = mountShell("account");
@@ -186,7 +186,7 @@ async function submit(form, path, body, welcome) {
   }
   setToken(r.data.token);
   setUser(r.data);
-  toast(`${welcome}, ${r.data.name}`);
+  flash(`${welcome}, ${r.data.name}`); // shown on the next page
   location.assign(nextPage());
 }
 
@@ -290,7 +290,7 @@ async function signedIn() {
       return;
     }
     setUser(r.data);
-    toast("Saved");
+    flash("Saved");
     location.reload(); // the name also shows in the menu
   });
 

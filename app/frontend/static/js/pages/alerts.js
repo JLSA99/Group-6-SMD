@@ -75,10 +75,10 @@ function rowHTML(row) {
     ${productImage(name, product?.image_url, "md")}
     <div class="pg-alert-main">
       <a class="pg-alert-name link" href="/product/${alert.product_id}">${escapeHTML(name)}</a>
-      <div class="pg-alert-sub">${sub}</div>
+      <div class="pg-alert-sub" style="white-space:normal">${sub}</div>
       ${state === "paused" ? "" : `<div class="pg-prog" aria-hidden="true"><i style="transform:scaleX(${share.toFixed(3)})"></i></div>`}
     </div>
-    <div class="pg-alert-end">${end}<button class="link" type="button" data-edit="${alert.id}" aria-label="Change the alert for ${escapeHTML(name)}">Change</button></div>
+    <div class="pg-alert-end">${end}<button class="link" type="button" style="padding:13px 8px;margin:-13px -8px" data-edit="${alert.id}" aria-label="Change the alert for ${escapeHTML(name)}">Change</button></div>
   </div>`;
 }
 
@@ -130,7 +130,7 @@ async function load() {
   // The alerts are there, but the prices could not be read: say so and still list them.
   $("note").innerHTML =
     status.state === "error" && alerts.some((a) => a.is_active)
-      ? `<p class="pg-note">${icon("alert")}<span>${escapeHTML(status.message)}. Showing your alerts without prices.</span></p>`
+      ? `<p class="pg-note">${icon("alert")}<span>${escapeHTML(status.message.replace(/\.$/, ""))}. Showing your alerts without prices.</span></p>`
       : "";
   $("toolbar").hidden = false;
   render();
