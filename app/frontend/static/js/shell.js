@@ -241,7 +241,7 @@ export function toast(message, { tone = "ok" } = {}) {
 
 const LOGO =
   // A price tag; its hole is the accent dot.
-  '<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 3.5h9a1 1 0 0 1 1 1v9L13 25a1.4 1.4 0 0 1-2 0l-8-8a1.4 1.4 0 0 1 0-2z"/><circle cx="19.5" cy="8.5" r="1.5" fill="var(--accent)" stroke="none"/></svg>';
+  '<svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 3.5h9a1 1 0 0 1 1 1v9L13 25a1.4 1.4 0 0 1-2 0l-8-8a1.4 1.4 0 0 1 0-2z"/><circle cx="19.5" cy="8.5" r="1.9" fill="var(--accent)" stroke="none"/></svg>';
 
 // ---------- layout ----------
 export function mountShell(page) {
