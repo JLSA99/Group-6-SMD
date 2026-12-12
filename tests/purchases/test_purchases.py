@@ -139,7 +139,10 @@ def test_list_can_filter_by_month(client):
     assert len(december) == 2
 
 
-@pytest.mark.parametrize("month", ["2026-13", "2026-00", "2026-1", "12-2026", "december"])
+@pytest.mark.parametrize(
+    "month",
+    ["2026-13", "2026-00", "2026-1", "12-2026", "december", "9999-12", "0000-01", "1999-12"],
+)
 def test_invalid_month_is_422(client, month):
     assert client.get("/api/purchases", params={"user_id": 1, "month": month}).status_code == 422
 
@@ -245,6 +248,7 @@ def test_same_month_is_fine_for_another_user_or_another_month(client):
         {"month": "2026-13"},
         {"month": "2026-12-01"},
         {"month": "12/2026"},
+        {"month": "9999-12"},
         {"currency": "usd"},
     ],
 )
@@ -400,6 +404,8 @@ def test_summary_needs_user_id_and_a_valid_month(client):
     assert client.get("/api/purchases/summary", params={"month": "2026-12"}).status_code == 422
     assert client.get("/api/purchases/summary", params={"user_id": 1}).status_code == 422
     assert summary(client, month="2026-13").status_code == 422
+    assert summary(client, month="9999-12").status_code == 422
+    assert summary(client, month="0000-01").status_code == 422
 
 
 # ---------- Forecast of the month ----------

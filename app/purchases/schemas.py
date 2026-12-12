@@ -24,8 +24,9 @@ def as_utc(value):
 
 UtcDatetime = Annotated[datetime, AfterValidator(as_utc)]
 
-# A month as "YYYY-MM", with a month from 01 to 12.
-MONTH_PATTERN = r"^\d{4}-(0[1-9]|1[0-2])$"
+# A month as "YYYY-MM", with a year from 2000 to 2099 and a month from 01 to 12.
+# Other years (9999-12, 0000-01) would break the month's date range, so they are a 422.
+MONTH_PATTERN = r"^20\d{2}-(0[1-9]|1[0-2])$"
 
 # For now every amount is in euros.
 Currency = Literal["EUR"]

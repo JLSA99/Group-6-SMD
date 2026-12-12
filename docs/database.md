@@ -241,7 +241,7 @@ use a fake eBay, so they never need the internet or real keys.
 |---|---|---|---|
 | id | integer | yes | primary key |
 | user_id | integer | yes | id of a user in the `users` module (no foreign key) |
-| month | text (7) | yes | `YYYY-MM`, for example `2026-12` |
+| month | text (7) | yes | `YYYY-MM` with a year from 2000 to 2099, for example `2026-12` |
 | amount | NUMERIC(12, 2) | yes | the money the user wants to spend in that month; > 0 |
 | currency | text (3) | yes | `EUR` |
 | created_at | timestamptz | yes | UTC |
