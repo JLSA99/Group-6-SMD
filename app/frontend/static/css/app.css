@@ -563,3 +563,11 @@ html .ph.own.loaded { background: oklch(0.89 0.003 270); }
 .acct-mini:hover { background: var(--raised); }
 @media (max-width: 768px) { .top { gap: 8px; } }
 /* Phones keep the theme toggle in the top bar too: signed-out visitors have no Account settings. */
+
+/* Number boxes (quantities, amounts typed as whole numbers) fit their content: room for four
+   digits (up to 1000), centred, the same everywhere. !important because some pages set an
+   inline width; the .qty stepper has its own sizes. */
+.content input[type="number"]:not(.qty input) {
+  width: 64px !important; min-width: 0 !important; max-width: none !important;
+  padding: 0 8px; text-align: center;
+}
