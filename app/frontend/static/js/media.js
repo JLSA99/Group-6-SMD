@@ -88,12 +88,14 @@ export function productImage(name, imageUrl, size = "sm", category = null) {
   const icon = iconFor(name, category);
   // Only http(s) pictures: "javascript:" or plain text shows the icon. No usable image_url:
   // our own picture of the product, if it is one of the sample products.
-  imageUrl = safeHref(imageUrl) || ownPhoto(name, size);
+  const own = !safeHref(imageUrl) && ownPhoto(name, size);
+  imageUrl = safeHref(imageUrl) || own;
   const fallback = icon
     ? `<span class="ph-fallback has-icon" aria-hidden="true">${icon}</span>`
     : `<span class="ph-fallback" aria-hidden="true">${escapeHTML(initials(name))}</span>`;
   if (!imageUrl) return `<div class="ph ph-${size}">${fallback}</div>`;
-  return `<div class="ph ph-${size}"><img src="${escapeHTML(imageUrl)}" alt="" loading="lazy" decoding="async"
+  // Our own pictures fill the tile edge to edge (class "own"); store photos keep a margin.
+  return `<div class="ph ph-${size}${own ? " own" : ""}"><img src="${escapeHTML(imageUrl)}" alt="" loading="lazy" decoding="async"
     onload="this.parentNode.classList.add('loaded')"
     onerror="this.parentNode.classList.add('broken');this.remove()">${fallback}</div>`;
 }
