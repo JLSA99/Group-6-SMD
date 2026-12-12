@@ -261,7 +261,7 @@ async function signedIn() {
 
     <section class="card fade-in" aria-labelledby="h-delete">
       <div class="card-head"><h2 id="h-delete">Delete account</h2></div>
-      <p class="pg-hint">Deletes your account and your price alerts. This cannot be undone.</p>
+      <p class="pg-hint">Deletes your account, price alerts, purchases, budgets and lists. This cannot be undone.</p>
       <div class="pg-out btn-row"><button class="btn" type="button" id="delete">Delete my account</button>
         <p class="form-msg" id="delete-msg" aria-live="polite"></p></div>
     </section>`;
