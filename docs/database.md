@@ -122,7 +122,8 @@ def list_things(user_id: int, me: int = Depends(current_user_id), db=Depends(get
 - A record found by its own id (`/alerts/{id}`) that belongs to someone else: **404**, as if it
   did not exist, so ids cannot be guessed.
 - When the `user_id` comes in the body (`POST`), compare it with `me` before saving.
-- Public data (products, stores, prices) needs no token.
+- Public data (products, stores, prices): reading needs no token; adding, changing or deleting
+  it needs a signed-in user, any user (401 without a token). Team decision of 12 Dec.
 
 In production set your own long random `SECRET_KEY` (see `docker-compose.yml`); the default is
 only for development. If the key changes, everyone signs in again.
@@ -156,15 +157,19 @@ One row per price reading of a product in a store, so the rows are the price his
 
 ### Endpoints
 
+Reading is public. Adding, correcting and deleting a reading needs the login token of any
+signed-in user (401 without it), so nobody outside can post a fake price that sets off alerts.
+`stores` saves the prices it brings in with `create_offer` inside the app, not over HTTP.
+
 | Method and path | What it does |
 |---|---|
-| `POST /api/prices/offers` | add a price reading (201) |
+| `POST /api/prices/offers` | add a price reading (201); login needed |
 | `GET /api/prices/offers?product_id=&store_id=` | price history, oldest first; both filters optional |
 | `GET /api/prices/offers/lowest?product_id=` | current lowest price over all stores; 404 if the product has no prices |
 | `GET /api/prices/offers/stats?product_id=&days=30` | current lowest, min, max, average and change in % over the last days (1 to 365); 404 if none |
 | `GET /api/prices/offers/{id}` | one reading; 404 if it does not exist |
-| `PATCH /api/prices/offers/{id}` | correct a reading (price, currency, url, observed_at); only the fields sent change; product and store stay |
-| `DELETE /api/prices/offers/{id}` | remove a wrong reading (204); the lowest price and stats stop counting it |
+| `PATCH /api/prices/offers/{id}` | correct a reading (price, currency, url, observed_at); only the fields sent change; product and store stay; login needed |
+| `DELETE /api/prices/offers/{id}` | remove a wrong reading (204); the lowest price and stats stop counting it; login needed |
 
 ## Module `stores` (Sara F.)
 
@@ -323,14 +328,17 @@ Rules:
 | PATCH | `/api/baskets/{id}?user_id=` | change the `name` and/or replace the `items` |
 | DELETE | `/api/baskets/{id}?user_id=` | delete a list and its items → 204 |
 | DELETE | `/api/baskets?user_id=` | delete all the user's lists and their items (account deletion) → 204, also when there were none |
+| POST | `/api/baskets/{id}/items?user_id=` | add one product `{product_id, quantity}`; if it is already in the list the quantities add up (at most 1000) → 200 with the list |
 | GET | `/api/baskets/{id}/cheapest?user_id=` | the cheapest basket of the list (below) |
 
 ### Cheapest basket
 
 - **One store:** the cheapest total among the stores that sell every product of the list,
   shipping included.
-- **Split:** each product bought where it is cheapest; every store used charges its own
-  shipping.
+- **Split:** the cheapest way to buy the list in 2 or more stores, shipping included. Every
+  store used charges its own shipping, so a store is only added when its lower prices save
+  more than its shipping. It tries every combination of the stores that sell something (up to
+  12 stores; with more, each product goes where it is cheapest).
 - Shipping in a store is its `shipping_cost`, or `0.00` when that store's subtotal reaches its
   `free_shipping_threshold`.
 - `best` is the cheaper option (`one_store` wins a tie: one delivery is simpler), and

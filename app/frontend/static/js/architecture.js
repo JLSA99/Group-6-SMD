@@ -81,7 +81,7 @@ function parts(E) {
     },
     prices: {
       label: "prices", sub: "PriceOffer · hub", kind: "module", hub: true, tagline: "Every price ever seen", owner: "Emile H.", issue: 13,
-      from: "Every reading of a price in a store is a new row, so history builds up. Offers come from the stores module's sample connector or POST /api/prices/offers.",
+      from: "Every reading of a price in a store is a new row, so history builds up. Offers come from the stores module's sample connector or POST /api/prices/offers (signed in).",
       behind: "Table price_offers (product, store, price, URL, observed at). Most modules ask prices for numbers.",
       checks: [
         P("GET", "/api/prices/offers", "Offers and history"),
