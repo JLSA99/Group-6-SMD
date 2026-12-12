@@ -33,6 +33,71 @@ export function requestHeaders(hasBody) {
   return headers;
 }
 
+// ---------- save confirmation on the form's button ----------
+// When a form is sent and the save it starts works, its submit button shows a check for a
+// moment (CSS .btn.is-saved). The pages need no code for this:
+// - a document-wide "submit" listener remembers which button sent the form (event.submitter);
+// - every write (POST, PATCH, PUT, DELETE) that starts within 3 s of it and answers 2xx marks
+//   that button. Writes go through fetch, also the ones a page sends with its own helper, so
+//   fetch is wrapped once here; it returns the very same answer, nothing else changes.
+// - a click on any other button (Delete, Pause, Cancel) forgets the form, so that write is not
+//   taken for the form's save;
+// - a page that draws the form again after saving (Lists) gets the check on the new button,
+//   found by the form's id, for what is left of the 900 ms.
+const SAVE_WINDOW_MS = 3000;
+const SAVED_MS = 900;
+let lastSubmit = null; // { button, formId, at }
+let lastSavedAt = 0;
+
+document.addEventListener(
+  "submit",
+  (e) => {
+    const button = e.submitter || e.target.querySelector('[type="submit"]');
+    lastSubmit = button ? { button, formId: e.target.getAttribute("id"), at: Date.now() } : null;
+  },
+  true,
+);
+document.addEventListener(
+  "click",
+  (e) => {
+    const clicked = e.target.closest?.("button, a");
+    if (clicked && clicked.type !== "submit") lastSubmit = null;
+  },
+  true,
+);
+
+function markSaved({ button, formId }) {
+  const at = (lastSavedAt = Date.now());
+  const show = (b) => {
+    b.classList.add("is-saved");
+    clearTimeout(b.savedTimer);
+    b.savedTimer = setTimeout(() => b.classList.remove("is-saved"), SAVED_MS - (Date.now() - at));
+  };
+  show(button);
+  if (!formId) return;
+  // The page may draw the form again: look for its new submit button a few times.
+  const follow = setInterval(() => {
+    if (Date.now() - at > SAVED_MS - 200) return clearInterval(follow);
+    if (button.isConnected) return;
+    const again = document.getElementById(formId)?.querySelector('[type="submit"]');
+    if (again && !again.classList.contains("is-saved")) show(again);
+  }, 50);
+}
+
+// True right after a form's save worked: the toast that follows shows a check (shell.js).
+export const justSaved = () => Date.now() - lastSavedAt < 1500;
+
+const nativeFetch = window.fetch.bind(window);
+window.fetch = (input, init = {}) => {
+  const answer = nativeFetch(input, init);
+  const method = String(init.method || input?.method || "GET").toUpperCase();
+  const fromForm = lastSubmit && Date.now() - lastSubmit.at < SAVE_WINDOW_MS ? lastSubmit : null;
+  if (fromForm && ["POST", "PATCH", "PUT", "DELETE"].includes(method)) {
+    answer.then((res) => res.ok && markSaved(fromForm), () => {});
+  }
+  return answer;
+};
+
 async function request(method, path, body) {
   let res;
   try {

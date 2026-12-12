@@ -1,7 +1,7 @@
 // The frontend shell: sidebar, top bar with search, account button, sheets and block states.
 // Every page calls mountShell("<page>") first, then fills <main id="content">.
 
-import { escapeHTML, getJSON, setToken } from "./api.js";
+import { escapeHTML, getJSON, justSaved, setToken } from "./api.js";
 
 export const icons = {
   home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
@@ -22,6 +22,7 @@ export const icons = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/>',
   moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
 };
 
 // One stroke-icon wrapper for the whole app; attrs adds class, size or position.
@@ -227,7 +228,10 @@ export function toast(message, { tone = "ok" } = {}) {
   host.replaceChildren();
   const el = document.createElement("div");
   el.className = `toast ${tone === "err" ? "err" : "ok"}`;
-  el.textContent = message;
+  // Right after a form's save worked (api.js), the toast starts with a small check: a sheet
+  // closes as soon as its save works, so its button's check is only seen for a moment.
+  if (tone !== "err" && justSaved()) el.innerHTML = icon("check");
+  el.append(message);
   host.append(el);
   toastTimer = setTimeout(() => {
     el.classList.add("leaving");

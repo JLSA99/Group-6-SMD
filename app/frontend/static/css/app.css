@@ -107,7 +107,7 @@ button { cursor: pointer; background: none; border: 0; }
   transition: background-color 150ms var(--ease), color 150ms var(--ease), transform 150ms var(--ease);
 }
 .nav svg { width: 19px; height: 19px; flex: none; }
-.nav:hover { color: var(--text); background: var(--card); }
+@media (hover: hover) { .nav:hover { color: var(--text); background: var(--card); } }
 .nav:active { transform: scale(0.98); }
 .nav[aria-current="page"] { color: var(--text); background: var(--raised); }
 .nav[aria-current="page"] svg { color: var(--accent); }
@@ -190,7 +190,7 @@ button { cursor: pointer; background: none; border: 0; }
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 .card { background: var(--card); border-radius: var(--radius); padding: 18px 20px 8px; min-width: 0; box-shadow: var(--edge); }
 a.card, .tile { transition: transform 180ms var(--ease), box-shadow 180ms var(--ease); }
-a.card:hover, .tile:hover { transform: translateY(-2px); box-shadow: var(--edge), var(--shadow); }
+@media (hover: hover) { a.card:hover, .tile:hover { transform: translateY(-2px); box-shadow: var(--edge), var(--shadow); } }
 a.card:active, .tile:active { transform: scale(0.99); }
 .card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 4px; }
 .card-head h2 { font-size: 15.5px; font-weight: 600; }
@@ -222,7 +222,9 @@ a.card:active, .tile:active { transform: scale(0.99); }
   background-image: linear-gradient(var(--line), var(--line)); background-repeat: no-repeat;
   background-size: calc(100% - 16px) 1px; background-position: 8px 0;
 }
-a.item:hover, button.item:hover { background: var(--raised); }
+/* Rows that are links or buttons: a light tint on hover (mouse and trackpad only, so a tap on
+   a phone leaves no grey row behind) and a small press. Rows that are not clickable stay still. */
+@media (hover: hover) { a.item:hover, button.item:hover { background: var(--raised); } }
 a.item:active, button.item:active { transform: scale(0.99); }
 button.item { width: calc(100% + 16px); text-align: left; }
 .ico {
@@ -270,6 +272,19 @@ a.t { display: block; } /* a link as the row title still cuts long names with "â
 .btn[disabled] { opacity: 0.45; cursor: not-allowed; transform: none; }
 .btn svg { width: 16px; height: 16px; }
 .btn-row { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* Saved: after a form's save works, its submit button shows a check for 900 ms (api.js adds
+   .is-saved). The label turns see-through so the button keeps its size; the check is drawn on
+   top in the label's own colour. html prefix: wins over page styles that set the colour. */
+html .btn.is-saved { position: relative; color: transparent; opacity: 1; }
+html .btn.is-saved::after {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px;
+  background: var(--text); animation: saved-in 200ms var(--ease) both;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+html .btn.primary.is-saved::after { background: var(--page); }
+@keyframes saved-in { from { opacity: 0; transform: scale(0.7); } }
 
 /* One header action per card or toolbar ("New alert", "Add product", "New list"): the same quiet
    outline button wherever it sits, whether the page marked it primary or not. */
@@ -324,7 +339,10 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 .pg-row-main input[type="number"] { height: 28px; padding: 0 8px; margin-left: 6px; border-radius: 8px; }
 .pg-row-main .s:has(input) { overflow: visible; }
 
-/* ---------- sheet (side panel on desktop, bottom sheet on phones) ---------- */
+/* ---------- sheet (side panel on desktop, bottom sheet on phones) ----------
+   Opening: the panel slides a short way in from the right (phones: up from the bottom) and
+   fades in, 250 ms. Closing is a little quicker (200 ms); visibility waits until the panel is
+   gone, so it stays on screen while it slides out. Only transform and opacity move. */
 .backdrop {
   position: fixed; inset: 0; background: var(--overlay); z-index: 20;
   opacity: 0; pointer-events: none; transition: opacity 200ms var(--ease);
@@ -333,7 +351,8 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
   position: fixed; top: 12px; right: 12px; bottom: 12px; width: min(420px, calc(100vw - 24px));
   background: var(--card); border-radius: 24px; padding: 24px; z-index: 21;
   display: flex; flex-direction: column; gap: 20px; overflow-y: auto;
-  transform: translateX(calc(100% + 24px)); transition: transform 250ms var(--ease), visibility 0s linear 250ms;
+  transform: translateX(48px); opacity: 0;
+  transition: transform 200ms var(--ease), opacity 200ms var(--ease), visibility 0s linear 200ms;
   visibility: hidden; box-shadow: var(--edge), var(--shadow);
 }
 .sheet-head { display: flex; justify-content: space-between; align-items: center; }
@@ -343,7 +362,10 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 .icon-btn:active { transform: scale(0.94); }
 .icon-btn svg { width: 16px; height: 16px; }
 body.sheet-open .backdrop { opacity: 1; pointer-events: auto; }
-body.sheet-open .sheet { transform: none; visibility: visible; transition-delay: 0s; }
+body.sheet-open .sheet {
+  transform: none; opacity: 1; visibility: visible;
+  transition: transform 250ms var(--ease), opacity 200ms var(--ease), visibility 0s;
+}
 
 /* ---------- range tabs, price chart, verdict (product page and anywhere a chart shows) ---------- */
 .chart-card { padding: 20px 20px 14px; }
@@ -488,6 +510,7 @@ html .ph.own.loaded { background: oklch(0.89 0.003 270); }
   animation: fade-in 200ms var(--ease) backwards; transition: opacity 200ms var(--ease), transform 200ms var(--ease);
 }
 .toast.leaving { opacity: 0; transform: translateY(6px); }
+.toast svg { width: 16px; height: 16px; flex: none; } /* the check on a "saved" toast */
 .toast.err { background: var(--up); color: var(--card); }
 
 /* ---------- phones: bottom tab bar ---------- */
@@ -527,7 +550,8 @@ html .ph.own.loaded { background: oklch(0.89 0.003 270); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition-duration: 0ms !important; animation: none !important; }
+  /* no delays either: a closing sheet hides at once instead of 200 ms later */
+  *, *::before, *::after { transition-duration: 0ms !important; transition-delay: 0ms !important; animation: none !important; }
 }
 
 /* top bar: help and (phones) account buttons */

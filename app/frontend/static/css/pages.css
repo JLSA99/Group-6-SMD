@@ -33,10 +33,17 @@
 /* followed prices: marketplace strip on wide screens, rows on phones */
 .pg-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; padding: 8px 0 14px; }
 .pg-tile {
+  position: relative; isolation: isolate;
   display: grid; grid-template-rows: auto auto; gap: 12px; padding: 0 0 6px; border-radius: 14px;
-  transition: transform 180ms var(--ease);
+  transition: transform 150ms var(--ease);
 }
-.pg-tile:hover { transform: translateY(-2px); }
+/* Hover: the same light tint as a row, drawn a little outside the tile (so the photo keeps its
+   place) and faded in with opacity only. Press: the shared small scale. */
+.pg-tile::before {
+  content: ""; position: absolute; inset: -8px; z-index: -1; border-radius: 18px;
+  background: var(--raised); opacity: 0; transition: opacity 150ms var(--ease);
+}
+@media (hover: hover) { .pg-tile:hover::before { opacity: 1; } }
 .pg-tile:active { transform: scale(0.98); }
 /* same photo shape as the search cards (.sx-card): square, 14px corners */
 .pg-tile .ph { width: 100%; aspect-ratio: 1 / 1; height: auto; border-radius: 14px; }
@@ -54,8 +61,8 @@
   transition: background-color 150ms var(--ease), transform 150ms var(--ease);
 }
 /* the line between rows is in app.css (.pg-row + .pg-row) */
-a.pg-row:hover, button.pg-row:hover { background: var(--raised); }
-a.pg-row:active { transform: scale(0.99); }
+@media (hover: hover) { a.pg-row:hover, button.pg-row:hover { background: var(--raised); } }
+a.pg-row:active, button.pg-row:active { transform: scale(0.99); }
 .pg-row .ph { width: 40px; height: 40px; border-radius: 12px; }
 .pg-row-main { min-width: 0; }
 .pg-row-main .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -70,7 +77,7 @@ a.pg-row:active { transform: scale(0.99); }
     padding: 10px 8px; margin: 0 -8px; border: 0; border-radius: 12px; background: none;
   }
   .pg-tile + .pg-tile { box-shadow: 0 -1px 0 var(--line); }
-  .pg-tile:hover { transform: none; box-shadow: none; background: var(--raised); }
+  .pg-tile::before { inset: 0; border-radius: 12px; } /* phones: the tile is a row, tint inside it */
   .pg-tile .ph { width: 56px; aspect-ratio: 1; }
   .pg-tile .spark { display: none; }
   .pg-sk-tile { grid-template-columns: 56px 1fr; align-items: center; padding: 10px 0; background: none; }
@@ -93,8 +100,10 @@ a.pg-row:active { transform: scale(0.99); }
   transition: background-color 150ms var(--ease), transform 150ms var(--ease);
 }
 .pg-alert + .pg-alert { box-shadow: 0 -1px 0 var(--line); }
-a.pg-alert:hover { background: var(--raised); box-shadow: none; }
-a.pg-alert:hover + .pg-alert { box-shadow: none; }
+@media (hover: hover) {
+  a.pg-alert:hover { background: var(--raised); box-shadow: none; }
+  a.pg-alert:hover + .pg-alert { box-shadow: none; }
+}
 a.pg-alert:active { transform: scale(0.99); }
 .pg-alert .ph { width: 56px; height: 56px; border-radius: 14px; }
 .pg-alert-main { min-width: 0; display: grid; gap: 6px; }
