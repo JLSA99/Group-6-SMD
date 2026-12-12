@@ -64,7 +64,8 @@ def test_reading_stores_needs_no_token(client, store, url):
 
 
 def test_basket_cost_needs_no_token(client, store):
-    del client.headers["Authorization"]
+    # Adding a product needs a login (products module), so we add it before signing out.
     client.post("/api/products", json={"name": "Phone"})
+    del client.headers["Authorization"]
     response = client.post("/api/stores/basket-cost", json={"items": [{"product_id": 1}]})
     assert response.status_code == 200
