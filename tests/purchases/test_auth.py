@@ -22,6 +22,7 @@ ROUTES = [
     ("get", "/api/purchases/1", {"user_id": 1}, None),
     ("patch", "/api/purchases/1", {"user_id": 1}, {"price_paid": "850.00"}),
     ("delete", "/api/purchases/1", {"user_id": 1}, None),
+    ("delete", "/api/purchases", {"user_id": 1}, None),
 ]
 
 
@@ -73,3 +74,19 @@ def test_nothing_changed_after_bob_tried(client, anas_data):
     purchase = client.get("/api/purchases/1", params={"user_id": 1}).json()
     assert purchase["price_paid"] == "899.00"
     assert len(client.get("/api/purchases/budgets", params={"user_id": 1}).json()) == 1
+
+
+def test_delete_all_removes_only_your_own_data(client, anas_data):
+    bobs = {**PURCHASE, "user_id": 2}
+    assert client.post("/api/purchases", json=bobs, headers=client.bob).status_code == 201
+
+    assert client.delete("/api/purchases", params={"user_id": 1}).status_code == 204
+
+    assert client.get("/api/purchases", params={"user_id": 1}).json() == []
+    assert client.get("/api/purchases/budgets", params={"user_id": 1}).json() == []
+    bob_left = client.get("/api/purchases", params={"user_id": 2}, headers=client.bob).json()
+    assert len(bob_left) == 1
+
+
+def test_delete_all_with_nothing_to_delete_is_204(client):
+    assert client.delete("/api/purchases", params={"user_id": 1}).status_code == 204
