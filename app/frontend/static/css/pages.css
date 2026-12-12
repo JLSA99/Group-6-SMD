@@ -266,3 +266,10 @@ a.pg-alert:active { transform: scale(0.99); }
 /* ---------- signed-in home: the status line under the greeting ----------
    One muted line; its height is kept empty until the data is in, so nothing jumps. */
 .pg-status { color: var(--muted); font-size: 14px; line-height: 20px; min-height: 20px; margin-top: 4px; max-width: 60ch; }
+
+/* Home greeting: big to small. The greeting leads, the status line reads as text, the module tag is last. */
+.home-intro { gap: 0; padding: 8px 0 6px; }
+.home-intro .page-title { font-size: clamp(32px, 4.2vw, 46px); line-height: 1.08; font-weight: 650; letter-spacing: -0.025em; }
+.home-intro .pg-status { color: var(--text); font-size: 19px; line-height: 27px; min-height: 27px; margin-top: 10px; }
+.home-intro .pg-owner { margin-top: 6px; }
+@media (max-width: 768px) { .home-intro .pg-status { font-size: 16px; line-height: 23px; min-height: 23px; } }

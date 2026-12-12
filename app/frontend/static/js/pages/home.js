@@ -28,8 +28,8 @@ function greeting(date = new Date()) {
 }
 
 const signedInHTML = () => `
-  <div class="pg-intro"><h1 class="page-title">${escapeHTML(greeting())}</h1><p class="pg-owner">Savings Dashboard · by ${OWNERS.emile}</p>
-    <p class="pg-status" id="status" aria-live="polite"></p></div>
+  <div class="pg-intro home-intro"><h1 class="page-title">${escapeHTML(greeting())}</h1>
+    <p class="pg-status" id="status" aria-live="polite"></p><p class="pg-owner">Savings Dashboard · by ${OWNERS.emile}</p></div>
   <section class="hero" aria-labelledby="saved-label">
     <div>
       <div class="hero-label" id="saved-label">Saved this month</div>
