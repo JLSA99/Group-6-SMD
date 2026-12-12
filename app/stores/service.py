@@ -208,10 +208,14 @@ def unknown_products(db: Session, items: list[schemas.BasketItem]):
 #    We keep them in a dictionary: store id -> {product id -> price}.
 # 2. For each store, we add up price x quantity of every product it sells,
 #    and we write down the products it does not sell.
-# 3. We add the delivery price with Step 10 and get the total.
-# 4. We sort the list by how many products are missing (0 first), and then by the
-#    cheapest total. So stores that sell everything come first, and a store that sells
-#    nothing of the basket (total 0.00) goes last, not above a store that has part of it.
+# 3. We add the delivery price with Step 10. A store that sells nothing of the basket
+#    gets no delivery price, because nobody would order there.
+# 4. Only a store that sells EVERY product gets a total. A store with missing products
+#    gets total None (null in the JSON), because its price is for fewer products and
+#    would look cheaper than it really is. Its subtotal still shows what it does have.
+# 5. We sort the list by how many products are missing (0 first), and then by the
+#    cheapest price. So stores that sell everything come first, and a store that sells
+#    nothing of the basket goes last, not above a store that has part of it.
 def basket_cost(db: Session, items: list[schemas.BasketItem]):
     """For each store: the cost of the whole basket, shipping included."""
     now = datetime.now(timezone.utc)
@@ -234,7 +238,8 @@ def basket_cost(db: Session, items: list[schemas.BasketItem]):
                 missing.append(product_id)
             else:
                 subtotal += price * quantity
-        shipping = shipping_for(store, subtotal)
+        sells_something = len(missing) < len(quantities)
+        shipping = shipping_for(store, subtotal) if sells_something else Decimal("0.00")
         results.append(
             {
                 "store_id": store.id,
@@ -243,9 +248,11 @@ def basket_cost(db: Session, items: list[schemas.BasketItem]):
                 "missing_product_ids": missing,
                 "subtotal": subtotal,
                 "shipping": shipping,
-                "total": subtotal + shipping,
+                "total": None if missing else subtotal + shipping,
             }
         )
-    # Fewest missing products first, then the cheapest total first.
-    results.sort(key=lambda row: (len(row["missing_product_ids"]), row["total"]))
+    # Fewest missing products first, then the cheapest price first.
+    results.sort(
+        key=lambda row: (len(row["missing_product_ids"]), row["subtotal"] + row["shipping"])
+    )
     return results

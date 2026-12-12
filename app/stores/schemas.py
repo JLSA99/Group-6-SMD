@@ -103,7 +103,8 @@ class BasketIn(BaseModel):
 # - has_all_products: True if the store sells every product of the basket.
 # - missing_product_ids: the products the store does not sell (empty if it has them all).
 # - subtotal: the products only. shipping: the delivery price (0.00 if it is free).
-# - total: subtotal plus shipping.
+# - total: subtotal plus shipping, only if the store sells every product. If something is
+#   missing it is None (null), so a half basket never looks like the cheapest one.
 class StoreBasketCost(BaseModel):
     store_id: int
     name: str
@@ -111,4 +112,4 @@ class StoreBasketCost(BaseModel):
     missing_product_ids: list[int]
     subtotal: Decimal
     shipping: Decimal
-    total: Decimal
+    total: Decimal | None
