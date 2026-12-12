@@ -72,7 +72,7 @@ Rules:
 | GET | `/api/users` | the signed-in user (nobody can list the others) |
 | POST | `/api/users/login` | log in with email and password → the user and a new `token`, 401 if either is wrong |
 | GET | `/api/users/{id}` | one user, 404 if unknown |
-| PATCH | `/api/users/{id}` | change name, email or password (only the fields sent) |
+| PATCH | `/api/users/{id}` | change name, email or password (only the fields sent); a new email or password also needs `current_password` (403 without it) |
 | DELETE | `/api/users/{id}` | delete a user and their alerts → 204 |
 | POST | `/api/users/alerts` | create a price alert (404 if the user or the product does not exist) |
 | GET | `/api/users/alerts?user_id=` | list price alerts, optionally of one user |
@@ -124,7 +124,8 @@ def list_things(user_id: int, me: int = Depends(current_user_id), db=Depends(get
 - When the `user_id` comes in the body (`POST`), compare it with `me` before saving.
 - Public data (products, stores, prices) needs no token.
 
-In production set your own long random `SECRET_KEY` (see `docker-compose.yml`); the default is
+In production set your own long random `SECRET_KEY` (see `docker-compose.yml`): in Azure Container
+Apps the app does not start without one. The default is
 only for development. If the key changes, everyone signs in again.
 
 ### Pages

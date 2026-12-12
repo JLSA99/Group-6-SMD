@@ -194,6 +194,12 @@ def update_user(
 ):
     check_user(me, user_id)
     user = user_or_404(db, user_id)
+    # A new email or password takes over the account, so the token alone is not enough.
+    new_email = data.email is not None and data.email.lower() != user.email
+    if new_email or data.password is not None:
+        current = data.current_password or ""
+        if not service.check_password(current, user.password_hash):
+            raise HTTPException(status_code=403, detail="The current password is missing or wrong")
     # The new email cannot belong to another user.
     if data.email is not None:
         owner = service.get_user_by_email(db, data.email)

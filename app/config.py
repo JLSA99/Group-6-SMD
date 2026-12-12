@@ -18,9 +18,13 @@ DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./shopping_detective.db")
 API_BASE_URL = os.getenv("API_BASE_URL", "http://127.0.0.1:8000")
 
 # Secret used to sign the login tokens (app/security.py). The default only exists so the app
-# runs on a laptop: in a real deployment (Azure) set your own long random SECRET_KEY, and keep
-# it out of GitHub. If it changes, every signed-in user has to sign in again.
-SECRET_KEY = os.getenv("SECRET_KEY", "dev-only-secret-change-me-in-production")
+# runs on a laptop, and it is public on GitHub: anyone could sign a token with it. So in Azure
+# Container Apps (which sets CONTAINER_APP_NAME itself) the app refuses to start without its
+# own long random SECRET_KEY. If the key changes, every signed-in user has to sign in again.
+DEV_SECRET_KEY = "dev-only-secret-change-me-in-production"
+SECRET_KEY = os.getenv("SECRET_KEY") or DEV_SECRET_KEY
+if SECRET_KEY == DEV_SECRET_KEY and os.getenv("CONTAINER_APP_NAME"):
+    raise RuntimeError("Set SECRET_KEY: the default one is public (see app/config.py)")
 
 # Addresses of web pages that may call this API from another address (CORS), separated by
 # commas. Needed only when the pages run apart from the API (the nginx web container):
