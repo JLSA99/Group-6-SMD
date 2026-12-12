@@ -146,3 +146,55 @@ def test_delete_all_my_lists_when_there_are_none(client):
 
 def test_delete_all_needs_the_user_id(client):
     assert client.delete("/api/baskets").status_code == 422
+
+
+# ---------- Add one product (on the server, so quick adds never drop one) ----------
+
+
+def test_add_a_product_to_a_list(client):
+    created = create(client)
+    url = f"/api/baskets/{created['id']}/items?user_id=1"
+    response = client.post(url, json={"product_id": 13, "quantity": 3})
+    assert response.status_code == 200
+    items = {i["product_id"]: i["quantity"] for i in response.json()["items"]}
+    assert items[13] == 3
+    assert len(items) == len(NEW_LIST["items"]) + 1
+
+
+def test_adding_a_product_already_in_the_list_adds_up_the_quantity(client):
+    created = create(client)
+    first = NEW_LIST["items"][0]
+    url = f"/api/baskets/{created['id']}/items?user_id=1"
+    response = client.post(url, json={"product_id": first["product_id"], "quantity": 2})
+    item = next(i for i in response.json()["items"] if i["product_id"] == first["product_id"])
+    assert item["quantity"] == first.get("quantity", 1) + 2
+
+
+def test_two_quick_adds_keep_both_products(client):
+    # The bug: each add sent the whole list it had loaded, so the second overwrote the first.
+    created = create(client, name="Empty", items=[])
+    url = f"/api/baskets/{created['id']}/items?user_id=1"
+    client.post(url, json={"product_id": 20})
+    client.post(url, json={"product_id": 21})
+    shopping_list = client.get(f"/api/baskets/{created['id']}?user_id=1").json()
+    assert sorted(i["product_id"] for i in shopping_list["items"]) == [20, 21]
+
+
+def test_quantity_adds_up_to_at_most_1000(client):
+    created = create(client, name="Many", items=[{"product_id": 30, "quantity": 999}])
+    url = f"/api/baskets/{created['id']}/items?user_id=1"
+    response = client.post(url, json={"product_id": 30, "quantity": 5})
+    assert response.json()["items"][0]["quantity"] == 1000
+
+
+def test_adding_to_another_users_list_is_not_found(client):
+    created = create(client)
+    url = f"/api/baskets/{created['id']}/items?user_id=2"
+    response = client.post(url, json={"product_id": 12}, headers=client.bob)
+    assert response.status_code == 404
+
+
+def test_adding_a_bad_quantity_is_422(client):
+    created = create(client)
+    url = f"/api/baskets/{created['id']}/items?user_id=1"
+    assert client.post(url, json={"product_id": 12, "quantity": 0}).status_code == 422
