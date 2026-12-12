@@ -21,6 +21,7 @@ ROUTES = [
     ("patch", "/api/baskets/1", {"user_id": 1}, {"name": "Gifts"}),
     ("delete", "/api/baskets/1", {"user_id": 1}, None),
     ("get", "/api/baskets/1/cheapest", {"user_id": 1}, None),
+    ("delete", "/api/baskets", {"user_id": 1}, None),
 ]
 
 

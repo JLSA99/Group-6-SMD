@@ -322,6 +322,7 @@ Rules:
 | GET | `/api/baskets/{id}?user_id=` | one list, 404 if unknown or not the user's |
 | PATCH | `/api/baskets/{id}?user_id=` | change the `name` and/or replace the `items` |
 | DELETE | `/api/baskets/{id}?user_id=` | delete a list and its items → 204 |
+| DELETE | `/api/baskets?user_id=` | delete all the user's lists and their items (account deletion) → 204, also when there were none |
 | GET | `/api/baskets/{id}/cheapest?user_id=` | the cheapest basket of the list (below) |
 
 ### Cheapest basket
