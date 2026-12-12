@@ -285,3 +285,17 @@ To stop it, press `Ctrl+C`. `docker compose down` removes the containers and kee
 | Blas G. | 👤 `users` | 🐳 Containers and configuration |
 | Susana P. | 🛒 `baskets` | 👀 Code review |
 | Tomas M. | 🧾 `purchases` | ✅ Continuous integration |
+
+---
+
+## 🤖 AI use acknowledgement
+
+- **Tools used:** Cursor and Claude.
+- **What for:**
+  - Guidance on specific steps we were unfamiliar with, particularly around Azure setup, configuration, and troubleshooting.
+  - Explanations of certain lines of code and how they fit into the overall implementation.
+  - Clarifying approaches and workflows for working through Azure (deployment, compatibility, and related tasks).
+- **Example prompts used:**
+  - *"Walk me through the steps to configure this Azure resource — I’ve never done this before and need the process explained clearly."*
+  - *"What does this block of code do, and why is it written this way?"*
+  - *"I’m stuck on this Azure error / setup. Can you explain what’s going wrong and the typical way to resolve it?"*
