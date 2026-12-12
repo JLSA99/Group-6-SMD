@@ -137,6 +137,13 @@ def delete_budget(db: Session, budget):
     db.commit()
 
 
+def delete_all_of_user(db: Session, user_id):
+    """Delete every purchase and budget of a user, when the account is deleted."""
+    db.query(models.Purchase).filter(models.Purchase.user_id == user_id).delete()
+    db.query(models.Budget).filter(models.Budget.user_id == user_id).delete()
+    db.commit()
+
+
 # ---------- Summary of a month ----------
 
 
