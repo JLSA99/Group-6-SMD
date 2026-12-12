@@ -59,9 +59,29 @@ def test_slot_file_exists(client, slot):
     assert client.get(f"/static/js/slots/{slot}").status_code == 200
 
 
-@pytest.mark.parametrize("product_id", ["0", "007", "+7", "abc"])
+@pytest.mark.parametrize("product_id", ["0", "007", "+7", "abc", "100000000000000000000"])
 def test_unknown_product_id_is_404(client, product_id):
-    assert client.get(f"/product/{product_id}").status_code == 404
+    response = client.get(f"/product/{product_id}")
+    assert response.status_code == 404
+    assert "text/html" in response.headers["content-type"]  # the app's own page, not JSON
+
+
+@pytest.mark.parametrize("path", ["/nope", "/lists/extra", "/product"])
+def test_unknown_page_is_the_apps_404_page(client, path):
+    response = client.get(path)
+    assert response.status_code == 404
+    assert "/static/js/main.js" in response.text
+
+
+def test_unknown_api_address_stays_json(client):
+    response = client.get("/api/nope")
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Not Found"}
+
+
+def test_static_files_are_not_hidden_by_the_404_page(client):
+    assert client.get("/static/js/pages/notfound.js").status_code == 200
+    assert client.get("/static/js/nope.js").status_code == 404
 
 
 # The web container (nginx) serves the same pages: nginx.conf must list every page.
@@ -99,3 +119,36 @@ def test_add_to_list_button_saves_to_a_list(client):
     script = client.get("/static/js/slots/list-button.js").text
     assert "comingSoonSheet" not in script
     assert "/api/baskets" in script
+
+
+# Security headers: the same on the FastAPI pages and in the nginx web container.
+def test_pages_send_security_headers(client):
+    headers = client.get("/").headers
+    assert headers["x-content-type-options"] == "nosniff"
+    assert headers["x-frame-options"] == "DENY"
+    assert "frame-ancestors 'none'" in headers["content-security-policy"]
+
+
+def test_nginx_sends_security_headers():
+    conf = (Path(__file__).parents[2] / "app" / "frontend" / "nginx.conf").read_text()
+    for header in (
+        "X-Content-Type-Options",
+        "Referrer-Policy",
+        "X-Frame-Options",
+        "frame-ancestors",
+    ):
+        # Once for the server, once again in the config.js block (its own add_header resets them).
+        assert conf.count(header) >= 2
+    assert "server_tokens off;" in conf
+
+
+def test_nginx_patterns_with_braces_are_quoted():
+    # nginx reads the { } of a pattern like [0-9]{0,9} as a block and does not start,
+    # unless the pattern is in quotes.
+    conf = (Path(__file__).parents[2] / "app" / "frontend" / "nginx.conf").read_text()
+    for line in conf.splitlines():
+        line = line.strip()
+        if line.startswith("location ~"):
+            pattern = line.removeprefix("location ~").removesuffix("{").strip()
+            if "{" in pattern:
+                assert pattern.startswith('"') and pattern.endswith('"'), line

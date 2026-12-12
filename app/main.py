@@ -11,6 +11,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import config
 from app.baskets import router as baskets_router
@@ -63,3 +64,5 @@ def health():
 # CSS/JS at /static. Added after the API routes so /api/... always comes first.
 app.include_router(frontend_router.router)
 app.mount("/static", frontend_router.static_files, name="static")
+# Any other address gets the app's "Page not found" page; /api and /static keep their answers.
+app.add_exception_handler(StarletteHTTPException, frontend_router.not_found_page)

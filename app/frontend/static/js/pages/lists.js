@@ -1,6 +1,7 @@
 // My shopping lists and their cheapest basket: baskets module (Susana P.).
 // Block 1 reads GET /api/baskets?user_id= (my lists) and creates one with POST /api/baskets.
-// Block 2 shows one list: PATCH /api/baskets/{id} changes its name or items, DELETE removes it.
+// Block 2 shows one list: POST /api/baskets/{id}/items adds a product, PATCH /api/baskets/{id}
+// changes its name or items, DELETE removes it.
 // Block 3 reads GET /api/baskets/{id}/cheapest: one store vs. split across stores, with shipping.
 // Product names come from GET /api/products; until it answers the rows say "Product <id>".
 
@@ -31,6 +32,21 @@ const $ = (id) => document.getElementById(id);
 let lists = []; // my lists, as GET /api/baskets returns them
 let selectedId = null; // the list shown in block 2
 let productById = new Map(); // product id -> product, for names and images
+let saving = false; // true while a change of the list is being saved: other clicks wait
+
+// Runs one save at a time, with its button (or the whole products block) disabled meanwhile,
+// so a double click or a quick second click can't send the same change twice.
+async function oneAtATime(controls, save) {
+  if (saving) return;
+  saving = true;
+  controls.forEach((c) => (c.disabled = true));
+  try {
+    await save();
+  } finally {
+    saving = false;
+    controls.forEach((c) => (c.disabled = false));
+  }
+}
 
 main.innerHTML = `${pageHead({
   title: "Lists",
@@ -113,7 +129,8 @@ function openNewListForm() {
       <div class="btn-row"><button class="btn primary" type="submit">Create list</button></div>
     </form>`,
   );
-  sheet.querySelector("#new-list-form").addEventListener("submit", async (e) => {
+  const form = sheet.querySelector("#new-list-form");
+  form.addEventListener("submit", (e) => {
     e.preventDefault();
     const name = sheet.querySelector("#nl-name").value.trim();
     const msg = sheet.querySelector("#nl-msg");
@@ -122,16 +139,19 @@ function openNewListForm() {
       msg.className = "form-msg err";
       return;
     }
-    const result = await postJSON("/api/baskets", { user_id: user.id, name, items: [] });
-    if (result.state !== "data") {
-      msg.textContent = result.state === "off" ? "Lists are not connected yet." : result.message;
-      msg.className = "form-msg err";
-      return;
-    }
-    toast("List created");
-    closeSheet();
-    selectedId = result.data.id;
-    loadLists();
+    // The button stays disabled until the answer comes: a double click creates one list.
+    oneAtATime([form.querySelector('[type="submit"]')], async () => {
+      const result = await postJSON("/api/baskets", { user_id: user.id, name, items: [] });
+      if (result.state !== "data") {
+        msg.textContent = result.state === "off" ? "Lists are not connected yet." : result.message;
+        msg.className = "form-msg err";
+        return;
+      }
+      toast("List created");
+      closeSheet();
+      selectedId = result.data.id;
+      loadLists();
+    });
   });
 }
 
@@ -192,7 +212,14 @@ function showList() {
     const quantity = Number($("add-qty").value);
     if (!productId) return toast("Pick a product", { tone: "err" });
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 1000) return toast("Quantity is 1 to 1000", { tone: "err" });
-    saveItems(list, withProduct(list.items, productId, quantity), "Product added");
+    // One product at a time, added on the server: a quick second add can't drop the first.
+    oneAtATime(controlsOf(box), async () => {
+      const url = `/api/baskets/${list.id}/items?user_id=${user.id}`;
+      const result = await postJSON(url, { product_id: productId, quantity });
+      if (result.state !== "data") return toast(result.message || "Could not add the product", { tone: "err" });
+      toast("Product added");
+      await loadLists();
+    });
   });
 
   loadCheapest(list);
@@ -210,21 +237,18 @@ function addProductFields() {
     <div class="btn-row"><button class="btn primary" type="submit">Add</button></div>`;
 }
 
-// The items of a list with one more product; if it is already there, the quantities add up.
-function withProduct(items, productId, quantity) {
-  const plain = items.map(({ product_id, quantity: q }) => ({ product_id, quantity: q }));
-  const existing = plain.find((i) => i.product_id === productId);
-  if (existing) existing.quantity = Math.min(existing.quantity + quantity, 1000);
-  else plain.push({ product_id: productId, quantity });
-  return plain;
-}
+// Every input and button of the products block, disabled while a change is saved.
+const controlsOf = (box) => [...box.querySelectorAll("input, select, button")];
 
 // PATCH with all the items: the API replaces the items of the list with these.
-async function saveItems(list, items, okText) {
-  const result = await patchJSON(`/api/baskets/${list.id}?user_id=${user.id}`, { items });
-  if (result.state !== "data") return toast(result.message || "Could not save the list", { tone: "err" });
-  toast(okText);
-  loadLists();
+// One change at a time, so a quick second change starts from the saved list, not an old one.
+function saveItems(list, items, okText) {
+  return oneAtATime(controlsOf($("items")), async () => {
+    const result = await patchJSON(`/api/baskets/${list.id}?user_id=${user.id}`, { items });
+    if (result.state !== "data") return toast(result.message || "Could not save the list", { tone: "err" });
+    toast(okText);
+    await loadLists();
+  });
 }
 
 function openRenameForm(list) {

@@ -200,16 +200,26 @@ function renderStores(box, rows, offers, product, fmt) {
 }
 
 // ---------- price by store: shared scale, best one in the accent ----------
+// Bars start just under the lowest price, not at 0: from 0, 959 € and 1089 € look the same.
+// The start sits below the lowest by half the spread, and by at least 5% of the lowest price,
+// so the cheapest bar always shows and a few cents of difference still look like a few cents.
+function barScale(prices) {
+  const lo = Math.min(...prices), hi = Math.max(...prices);
+  if (!(hi > lo)) return () => 1; // one store, or all the same price
+  const start = Math.max(0, lo - Math.max((hi - lo) / 2, lo * 0.05));
+  return (price) => (price - start) / (hi - start);
+}
+
 function renderBars(box, rows, offers, fmt) {
   if (offers.state === "off") return (box.innerHTML = notConnected("Prices", OWNERS.emile));
   if (offers.state === "error") return (box.innerHTML = errorState(offers.message));
   if (!rows.length) return (box.innerHTML = emptyState("No prices to compare yet."));
 
   const byPrice = [...rows].sort((a, b) => Number(a.o.price) - Number(b.o.price));
-  const max = Math.max(...byPrice.map((r) => Number(r.o.price))) || 1;
+  const scale = barScale(byPrice.map((r) => Number(r.o.price)));
   box.innerHTML = `<ul class="bars" role="list">${byPrice
     .map(({ o, st }, i) => {
-      const pct = Math.max(Number(o.price) / max, 0.02);
+      const pct = Math.min(Math.max(scale(Number(o.price)), 0.04), 1);
       return `<li class="bar-row">
         <span class="bar-name">${escapeHTML(st?.name || `Store ${o.store_id}`)}</span>
         <span class="bar-track" aria-hidden="true"><i class="${i === 0 ? "best-bar" : ""}" style="--w:${pct.toFixed(4)}"></i></span>
@@ -290,12 +300,12 @@ function renderVerdict(box, s, fmt) {
 
   box.innerHTML = `
     <div class="verdict"><span class="dot ${good ? "down" : flat ? "" : "up"}"></span>
-      <span><b>${good ? "Yes, good time" : flat ? "Normal price" : "Better to wait"}</b> · ${flat ? "same as" : `${Math.abs(diff).toFixed(1)}% ${good ? "below" : "above"}`} the 30-day average (${fmt(avg)})</span></div>
+      <span><b>${good ? "Yes, good time" : flat ? "Normal price" : "Better to wait"}</b> · ${flat ? "same as" : `${Math.abs(diff).toFixed(1)}% ${good ? "below" : "above"}`} its 30-day average (${fmt(avg)})</span></div>
     <div class="range" role="img" aria-label="Today's price ${fmt(now)} is ${at} of the 30-day range, ${fmt(lo)} to ${fmt(hi)}">
       <div class="range-track"><i class="range-mark" style="left:${pos.toFixed(1)}%"></i></div>
       <div class="range-ends"><span>${fmt(lo)}<small>30-day low</small></span><span>${fmt(hi)}<small>30-day high</small></span></div>
     </div>
-    <div class="stat-row"><span class="s">30-day average</span><b>${fmt(avg)}</b></div>`;
+    <div class="stat-row"><span class="s">30-day average of the best price</span><b>${fmt(avg)}</b></div>`;
 }
 
 load();

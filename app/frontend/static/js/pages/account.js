@@ -3,7 +3,7 @@
 // After sign-up or login it calls setUser(user) from shell.js, so every page knows the user_id.
 
 import { escapeHTML, getJSON, setToken } from "../api.js";
-import { OWNERS, currentUser, initials, mountShell, pageHead, setTheme, setUser, storedTheme, toast } from "../shell.js";
+import { OWNERS, currentUser, flash, initials, mountShell, pageHead, setTheme, setUser, storedTheme } from "../shell.js";
 import { send } from "../slots/alert-button.js";
 
 const main = mountShell("account");
@@ -17,7 +17,8 @@ function nextPage() {
   // Parse it like the browser does, so "/\evil.com" (read as "//evil.com") is caught too.
   try {
     const url = new URL(new URLSearchParams(location.search).get("next") || "/", location.origin);
-    if (url.origin === location.origin) return url.pathname + url.search;
+    // "/.//other.site" stays on this origin but leaves the path "//other.site": refuse it too.
+    if (url.origin === location.origin && !url.pathname.startsWith("//")) return url.pathname + url.search;
   } catch {
     // not a valid address: go home
   }
@@ -186,7 +187,7 @@ async function submit(form, path, body, welcome) {
   }
   setToken(r.data.token);
   setUser(r.data);
-  toast(`${welcome}, ${r.data.name}`);
+  flash(`${welcome}, ${r.data.name}`); // shown on the next page
   location.assign(nextPage());
 }
 
@@ -241,6 +242,7 @@ async function signedIn() {
       <form class="form" id="profile-form" novalidate style="padding:8px 0 14px">
         ${field({ id: "name", label: "Name", value: u.name, autocomplete: "name" })}
         ${field({ id: "email", label: "Email", type: "email", value: u.email, autocomplete: "email" })}
+        <div id="email-check" hidden>${field({ id: "email-password", label: "Current password (to change the email)", type: "password", autocomplete: "current-password", show: true })}</div>
         <button class="btn primary pg-submit" type="submit">Save</button>
         <p class="form-msg" aria-live="polite"></p>
       </form>
@@ -259,7 +261,7 @@ async function signedIn() {
 
     <section class="card fade-in" aria-labelledby="h-delete">
       <div class="card-head"><h2 id="h-delete">Delete account</h2></div>
-      <p class="pg-hint">Deletes your account and your price alerts. This cannot be undone.</p>
+      <p class="pg-hint">Deletes your account, price alerts, purchases, budgets and lists. This cannot be undone.</p>
       <div class="pg-out btn-row"><button class="btn" type="button" id="delete">Delete my account</button>
         <p class="form-msg" id="delete-msg" aria-live="polite"></p></div>
     </section>`;
@@ -273,24 +275,32 @@ async function signedIn() {
 
   const profile = box.querySelector("#profile-form");
   wireForm(profile);
+  // The current password is only asked for when the email changes.
+  const emailChanged = () => value(profile, "email").trim().toLowerCase() !== u.email;
+  profile.querySelector("#email").addEventListener("input", () => {
+    profile.querySelector("#email-check").hidden = !emailChanged();
+  });
   profile.addEventListener("submit", async (e) => {
     e.preventDefault();
     const bad = invalid(profile, [
       ["name", NAME_OK, "Enter your name."],
       ["email", looksLikeEmail, "Enter an email like ana@example.com."],
+      ...(emailChanged() ? [["email-password", (v) => v.length > 0, "Enter your current password."]] : []),
     ]);
     if (bad) return;
     const r = await send("PATCH", `/api/users/${u.id}`, {
       name: value(profile, "name").trim(),
       email: value(profile, "email").trim(),
+      ...(emailChanged() ? { current_password: value(profile, "email-password") } : {}),
     });
     if (!r.ok) {
       if (r.status === 409) setError(profile, "email", "Another account already uses this email.");
+      else if (r.status === 403) setError(profile, "email-password", "That is not your current password.");
       else setMessage(profile, r.message, "err");
       return;
     }
     setUser(r.data);
-    toast("Saved");
+    flash("Saved");
     location.reload(); // the name also shows in the menu
   });
 
@@ -303,15 +313,15 @@ async function signedIn() {
       ["new-password", PASSWORD_OK, `Use at least ${MIN_PASSWORD} characters.`],
     ]);
     if (bad) return;
-    // Check the current password first, with the login endpoint.
-    const check = await send("POST", "/api/users/login", { email: u.email, password: value(password, "current") });
-    if (!check.ok) {
-      if (check.status === 401) setError(password, "current", "That is not your current password.");
-      else setMessage(password, check.message, "err");
+    const r = await send("PATCH", `/api/users/${u.id}`, {
+      password: value(password, "new-password"),
+      current_password: value(password, "current"),
+    });
+    if (!r.ok) {
+      if (r.status === 403) setError(password, "current", "That is not your current password.");
+      else setMessage(password, r.message, "err");
       return;
     }
-    const r = await send("PATCH", `/api/users/${u.id}`, { password: value(password, "new-password") });
-    if (!r.ok) return setMessage(password, r.message, "err");
     password.reset();
     password.querySelectorAll(".pg-meter").forEach((m) => {
       m.classList.remove("ok");

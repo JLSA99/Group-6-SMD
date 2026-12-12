@@ -136,6 +136,25 @@ def test_stats_over_the_last_30_days(client):
     assert stats["change_percent"] == "-40.00"
 
 
+def test_stats_follow_the_best_price_over_time(client):
+    # Same readings as above. The best price (cheapest store at each moment) was
+    # 10.00 for 10 days, 8.00 for 19 days (store 2's 9.00 never beat it), then 6.00 for 1 day.
+    create_offer(client, store_id=1, price="10.00", observed_at=days_ago(40))
+    create_offer(client, store_id=1, price="8.00", observed_at=days_ago(20))
+    create_offer(client, store_id=2, price="9.00", observed_at=days_ago(10))
+    create_offer(client, store_id=1, price="6.00", observed_at=days_ago(1))
+    stats = client.get("/api/prices/offers/stats", params={"product_id": 1}).json()
+    assert stats["lowest_min"] == "6.00"
+    assert stats["lowest_max"] == "10.00"
+    assert stats["lowest_average"] == "8.60"  # (10 * 10 + 8 * 19 + 6 * 1) / 30
+
+
+def test_best_price_average_with_one_store_is_its_price(client):
+    create_offer(client, store_id=1, price="5.00", observed_at=days_ago(3))
+    stats = client.get("/api/prices/offers/stats", params={"product_id": 1}).json()
+    assert stats["lowest_min"] == stats["lowest_max"] == stats["lowest_average"] == "5.00"
+
+
 def test_stats_change_starts_from_the_first_price_when_the_product_is_new(client):
     create_offer(client, store_id=1, price="20.00", observed_at=days_ago(5))
     create_offer(client, store_id=1, price="25.00", observed_at=days_ago(1))

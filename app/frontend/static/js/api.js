@@ -75,7 +75,16 @@ export const deleteJSON = (path) => request("DELETE", path);
 // One formatter per currency, reused (building one is slow and money() runs per row).
 const formats = new Map();
 const currencyFormat = (currency) => {
-  if (!formats.has(currency)) formats.set(currency, new Intl.NumberFormat("es-ES", { style: "currency", currency }));
+  if (!formats.has(currency)) {
+    let format;
+    try {
+      format = new Intl.NumberFormat("es-ES", { style: "currency", currency });
+    } catch {
+      // Not a currency code (e.g. "!!!" saved through the API): show euros instead of breaking the page.
+      format = currencyFormat("EUR");
+    }
+    formats.set(currency, format);
+  }
   return formats.get(currency);
 };
 

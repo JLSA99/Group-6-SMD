@@ -58,7 +58,7 @@ export const signInHref = () => `/account?next=${encodeURIComponent(location.pat
 // The user's alert for this product, if they already have one (so we edit it, not duplicate it).
 async function findAlert(user, productId) {
   const r = await getJSON(`/api/users/alerts?user_id=${user.id}`);
-  if (r.state !== "data") return undefined; // could not load: do not guess "no alert yet"
+  if (r.state !== "data" && r.state !== "empty") return undefined; // could not load: do not guess "no alert yet"
   return r.data.find((a) => a.product_id === productId) || null;
 }
 

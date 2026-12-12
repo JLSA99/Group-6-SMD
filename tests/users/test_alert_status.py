@@ -11,10 +11,12 @@ from decimal import Decimal
 from urllib.error import HTTPError, URLError
 
 import pytest
+from sqlalchemy.dialects import mssql, postgresql, sqlite
+from sqlalchemy.orm import Session
 
 from app.main import app
 from app.security import create_token
-from app.users import prices_client
+from app.users import prices_client, service
 from app.users.router import get_lowest_offer_lookup
 
 
@@ -190,3 +192,15 @@ def test_client_problems_raise_prices_unavailable(monkeypatch, error):
     monkeypatch.setattr(prices_client, "urlopen", fake_urlopen)
     with pytest.raises(prices_client.PricesUnavailable):
         prices_client.get_lowest_offer(7)
+
+
+# ---------- The same query in every database ----------
+
+
+def test_active_alerts_query_is_valid_in_azure_sql():
+    # The tests run on SQLite, which accepts "is_active IS 1". Azure SQL (SQL Server) does not.
+    statement = service.active_alerts_query(Session(), user_id=1).statement
+    for dialect in (mssql.dialect(), postgresql.dialect(), sqlite.dialect()):
+        sql = str(statement.compile(dialect=dialect))
+        assert "is_active = " in sql
+        assert "is_active IS" not in sql

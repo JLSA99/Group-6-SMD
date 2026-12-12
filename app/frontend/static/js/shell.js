@@ -15,11 +15,11 @@ export const icons = {
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
   plug: '<path d="M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4"/>',
   alert: '<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5h.01"/>',
-  empty: '<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>',
+  // empty tray (a minus in a circle read as "remove")
+  empty: '<path d="M3 13h5l1.5 2.5h5L16 13h5"/><path d="M5.5 5h13L21 13v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6z"/>',
   out: '<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>',
   split: '<path d="M7 7h10v10H7zM3 3h4M17 21h4"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
-  help: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.6M12 17h.01"/>',
   refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/>',
   moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
 };
@@ -120,7 +120,10 @@ async function checkUser() {
   if (one.state === "data") fresh = one.data;
   // 404: the user is gone. 401 / 403: there is no valid login token (expired, or signed in
   // before tokens existed), so the visitor has to sign in again.
-  else if (one.state === "error" && [401, 403, 404].includes(one.status)) fresh = null;
+  else if (one.state === "error" && [401, 403, 404].includes(one.status)) {
+    fresh = null;
+    flash(one.status === 404 ? "This account no longer exists." : "Your session ended. Log in again to see your data.", "err");
+  }
   else {
     const all = await getJSON("/api/users");
     if (all.state === "off" || all.state === "error") return; // can't check now: keep it
@@ -191,6 +194,26 @@ function toggleTheme() {
 
 // ---------- toast ----------
 let toastTimer = null;
+// A toast for the next page: survives a reload or a move to another page (sessionStorage),
+// for messages said just before the page changes ("Welcome back", "Session ended").
+const FLASH_KEY = "sd-flash";
+export function flash(message, tone = "ok") {
+  try {
+    sessionStorage.setItem(FLASH_KEY, JSON.stringify({ message, tone }));
+  } catch {
+    // private mode without storage: the message is skipped, nothing breaks
+  }
+}
+function showFlash() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(FLASH_KEY) || "null");
+    sessionStorage.removeItem(FLASH_KEY);
+    if (saved?.message) toast(saved.message, { tone: saved.tone });
+  } catch {
+    // nothing saved, or storage is off
+  }
+}
+
 export function toast(message, { tone = "ok" } = {}) {
   let host = document.querySelector(".toast-host");
   if (!host) {
@@ -235,13 +258,12 @@ export function mountShell(page) {
           <form class="search" role="search" action="/search">
             ${icon("search")}
             <label class="sr-only" for="q">Search a product</label>
-            <input id="q" name="q" type="search" placeholder="Search products" value="${escapeHTML(q)}" autocomplete="off" enterkeyhint="search">
+            <input id="q" name="q" type="search" placeholder="Search products" value="${escapeHTML(q)}" autocomplete="off" enterkeyhint="search" maxlength="120">
             <button class="clear" type="button" aria-label="Clear search" tabindex="-1">${icon("close")}</button>
           </form>
           <button class="icon-btn theme-toggle pressable" type="button" aria-label="Switch to day mode">
             <span class="ti sun">${icon("sun")}</span><span class="ti moon">${icon("moon")}</span>
           </button>
-          <button class="icon-btn help-btn pressable" type="button" aria-label="How the app is connected" aria-haspopup="dialog">${icon("help")}</button>
           <a class="icon-btn acct-mini pressable" href="/account" aria-label="${user ? "Account: " + escapeHTML(user.name) : "Sign up"}">${icon("user")}</a>
         </header>
         <main class="content" id="content"></main>
@@ -258,8 +280,6 @@ export function mountShell(page) {
   // Theme toggle (also follows the system while the visitor has not chosen).
   applyTheme(currentTheme());
   document.querySelector(".theme-toggle").addEventListener("click", toggleTheme);
-  const help = document.querySelector(".help-btn");
-  help.addEventListener("click", () => import("./architecture.js").then((m) => m.openArchitecture(help)));
   matchMedia("(prefers-color-scheme: light)").addEventListener?.("change", (e) => {
     if (storedTheme() === "system") applyTheme(e.matches ? "light" : "dark", { animate: true });
   });
@@ -272,6 +292,11 @@ export function mountShell(page) {
   input.addEventListener("input", syncClear);
   syncClear();
   clear.addEventListener("click", () => {
+    // On a search results page, clearing the box also clears the results.
+    if (location.pathname.replace(/\/+$/, "") === "/search" && new URLSearchParams(location.search).get("q")) {
+      location.assign("/search");
+      return;
+    }
     input.value = "";
     syncClear();
     input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -292,6 +317,7 @@ export function mountShell(page) {
       input.focus();
     }
   });
+  showFlash();
   checkUser();
   addEventListener("storage", (e) => {
     if (e.key === USER_KEY || e.key === null) location.reload();

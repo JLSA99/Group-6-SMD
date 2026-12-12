@@ -84,7 +84,10 @@ def test_update_only_the_fields_sent(client):
 
 def test_new_password_works_for_login_and_the_old_one_does_not(client):
     user = create_user(client)
-    client.patch(f"/api/users/{user['id']}", json={"password": "new-secret-1"})
+    client.patch(
+        f"/api/users/{user['id']}",
+        json={"password": "new-secret-1", "current_password": "secret123"},
+    )
     old = client.post("/api/users/login", json={"email": ANA["email"], "password": "secret123"})
     new = client.post("/api/users/login", json={"email": ANA["email"], "password": "new-secret-1"})
     assert old.status_code == 401
@@ -94,7 +97,10 @@ def test_new_password_works_for_login_and_the_old_one_does_not(client):
 def test_email_cannot_change_to_one_of_another_user(client):
     create_user(client)
     bob = create_user(client, email="bob@example.com", name="Bob")
-    response = client.patch(f"/api/users/{bob['id']}", json={"email": "ANA@example.com"})
+    response = client.patch(
+        f"/api/users/{bob['id']}",
+        json={"email": "ANA@example.com", "current_password": "secret123"},
+    )
     assert response.status_code == 409
 
 

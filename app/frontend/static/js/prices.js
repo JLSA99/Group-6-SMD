@@ -25,10 +25,13 @@ export async function priceSummary(productId, offersReq) {
     if (stats.state === "off") statsMissing = true;
     if (stats.state === "data") {
       const st = stats.data;
+      // The best price over time (cheapest store at each moment), so "Good time to buy"
+      // compares the price now with the same kind of price, not with every store's average.
+      const best = st.lowest_average !== undefined;
       Object.assign(summary, {
-        min_30d: Number(st.min),
-        max_30d: Number(st.max),
-        avg_30d: Number(st.average),
+        min_30d: Number(best ? st.lowest_min : st.min),
+        max_30d: Number(best ? st.lowest_max : st.max),
+        avg_30d: Number(best ? st.lowest_average : st.average),
         change_30d_pct: Number(st.change_percent),
       });
     }
@@ -50,13 +53,18 @@ function fromOffers(productId, offers) {
   const latest = latestPerStore(offers);
   const lowest = latest[0] || null;
 
-  // History: the lowest price seen on each day.
+  // History: the best price at the end of each day with a reading. A store's price stays
+  // valid until its next reading, so this is the cheapest price a shopper could pay that day.
+  const sorted = [...offers].sort((a, b) => new Date(a.observed_at) - new Date(b.observed_at));
+  const current = new Map(); // store_id -> its latest price so far
   const days = new Map();
-  for (const o of offers) {
+  for (const o of sorted) {
+    current.set(o.store_id, Number(o.price));
     const d = new Date(o.observed_at);
     const key = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
-    const p = Number(o.price);
-    if (!days.has(key) || p < days.get(key).price) days.set(key, { price: p, store_id: o.store_id });
+    let best = null;
+    for (const [store_id, price] of current) if (!best || price < best.price) best = { price, store_id };
+    days.set(key, best); // the last reading of the day wins
   }
   const history = [...days.entries()]
     .sort((a, b) => a[0] - b[0])
@@ -140,7 +148,7 @@ export function drawChart(box, history, { money, range, storeName }) {
   }
 
   const id = ++chartId;
-  const W = box.clientWidth || 600, H = W < 480 ? 200 : 240, padR = W < 480 ? 56 : 64, padT = 28, padB = 24;
+  const W = box.clientWidth || 600, H = W < 480 ? 200 : 240, padR = W < 480 ? 72 : 80, padT = 28, padB = 24;
   const lo = Math.min(...pts.map((p) => p.price)), hi = Math.max(...pts.map((p) => p.price));
   const pad = (hi - lo || hi * 0.05 || 1) * 0.15;
   const y0 = lo - pad, y1 = hi + pad;
@@ -155,7 +163,7 @@ export function drawChart(box, history, { money, range, storeName }) {
   const area = `0,${H - padB} ${line} ${x(t1).toFixed(1)},${H - padB}`;
   const grid = [lo, (lo + hi) / 2, hi]
     .map((g) => `<line x1="0" x2="${W - padR}" y1="${y(g)}" y2="${y(g)}" stroke="var(--line)" stroke-width="1"/>
-      <text x="${W - padR + 10}" y="${y(g) + 4}" fill="var(--faint)" font-size="11.5">${money(g)}</text>`)
+      <text x="${W}" y="${y(g) + 4}" fill="var(--faint)" font-size="11.5" text-anchor="end">${money(g)}</text>`)
     .join("");
 
   const first = pts[0], last = pts[pts.length - 1];
