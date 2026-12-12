@@ -262,3 +262,7 @@ a.pg-alert:active { transform: scale(0.99); }
 .pg-soon-facts dt { color: var(--faint); min-width: 40px; }
 .pg-soon-facts dd { display: flex; gap: 8px; flex-wrap: wrap; overflow-wrap: anywhere; }
 .pg-intro { display: flex; flex-direction: column; gap: 2px; }
+
+/* ---------- signed-in home: the status line under the greeting ----------
+   One muted line; its height is kept empty until the data is in, so nothing jumps. */
+.pg-status { color: var(--muted); font-size: 14px; line-height: 20px; min-height: 20px; margin-top: 4px; max-width: 60ch; }
