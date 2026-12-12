@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.security import current_user_id
 from app.stores import schemas, service
 from app.stores.connector import LivePricesUnavailable
 
@@ -15,9 +16,17 @@ NOT_FOUND = "Store not found"
 NAME_TAKEN = "A store with this name already exists"
 HAS_PRICES = "This store still has prices, so it cannot be deleted"
 
+# Reading stores and comparing a basket is public. Adding, changing or deleting a store, and
+# bringing in its prices, needs a signed in user (any user, 401 without a token), like in the
+# prices module: without it anyone on the internet could rename a store or add fake prices.
+
 
 @router.post("", response_model=schemas.StoreOut, status_code=201)
-def create_store(data: schemas.StoreCreate, db: Session = Depends(get_db)):
+def create_store(
+    data: schemas.StoreCreate,
+    me: int = Depends(current_user_id),
+    db: Session = Depends(get_db),
+):
     # Two stores cannot have the same name.
     if service.get_store_by_name(db, data.name) is not None:
         raise HTTPException(status_code=409, detail=NAME_TAKEN)
@@ -56,7 +65,12 @@ def read_store(store_id: int, db: Session = Depends(get_db)):
 
 
 @router.patch("/{store_id}", response_model=schemas.StoreOut)
-def update_store(store_id: int, data: schemas.StoreUpdate, db: Session = Depends(get_db)):
+def update_store(
+    store_id: int,
+    data: schemas.StoreUpdate,
+    me: int = Depends(current_user_id),
+    db: Session = Depends(get_db),
+):
     store = service.get_store(db, store_id)
     if store is None:
         raise HTTPException(status_code=404, detail=NOT_FOUND)
@@ -69,7 +83,7 @@ def update_store(store_id: int, data: schemas.StoreUpdate, db: Session = Depends
 
 
 @router.delete("/{store_id}", status_code=204)
-def delete_store(store_id: int, db: Session = Depends(get_db)):
+def delete_store(store_id: int, me: int = Depends(current_user_id), db: Session = Depends(get_db)):
     store = service.get_store(db, store_id)
     if store is None:
         raise HTTPException(status_code=404, detail=NOT_FOUND)
@@ -81,7 +95,10 @@ def delete_store(store_id: int, db: Session = Depends(get_db)):
 
 @router.post("/{store_id}/fetch-prices", response_model=schemas.FetchPricesOut)
 def fetch_prices(
-    store_id: int, source: Literal["sample", "ebay"] = "sample", db: Session = Depends(get_db)
+    store_id: int,
+    source: Literal["sample", "ebay"] = "sample",
+    me: int = Depends(current_user_id),
+    db: Session = Depends(get_db),
 ):
     # Reads the store's prices with the connector and saves them in prices.
     # ?source=ebay asks the real eBay API instead of the sample file.

@@ -486,3 +486,33 @@ def test_store_with_nothing_goes_last(client):
     basket = {"items": [{"product_id": 1}, {"product_id": 2}]}
     rows = client.post("/api/stores/basket-cost", json=basket).json()
     assert [row["name"] for row in rows] == ["Fnac", "Amazon"]
+
+
+# Step 35: Check that a store with a missing product has no total (None), so its price for
+# fewer products never looks cheaper than a store that sells the whole basket.
+# Its subtotal still shows the price of what it does sell.
+def test_store_missing_a_product_has_no_total(client):
+    create_store(client, name="Fnac", shipping_cost="0.00")
+    create_store(client, name="Amazon")
+    add_products(client, 2)
+    add_price(client, store_id=1, product_id=1, price="1.00")
+    add_price(client, store_id=2, product_id=1, price="2.00")
+    add_price(client, store_id=2, product_id=2, price="3.00")
+
+    basket = {"items": [{"product_id": 1}, {"product_id": 2}]}
+    amazon, fnac = client.post("/api/stores/basket-cost", json=basket).json()
+    assert amazon["total"] == "10.99"
+    assert fnac["total"] is None
+    assert fnac["subtotal"] == "1.00"
+
+
+# Step 36: Check that a store that sells nothing of the basket charges no delivery,
+# because nobody would order there.
+def test_store_with_nothing_charges_no_shipping(client):
+    create_store(client, name="Amazon")
+    add_products(client, 1)
+
+    basket = {"items": [{"product_id": 1}]}
+    row = client.post("/api/stores/basket-cost", json=basket).json()[0]
+    assert row["shipping"] == "0.00"
+    assert row["total"] is None
