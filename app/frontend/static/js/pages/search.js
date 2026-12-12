@@ -6,10 +6,13 @@
 // POST /api/products             add a product
 // PATCH /api/products/{id}       change a product
 // DELETE /api/products/{id}      delete a product
+//
+// Adding, editing and deleting need the login token (sent by api.js), so Add product,
+// Edit and Delete only show when someone is signed in. Searching and matching stay public.
 
 import { deleteJSON, escapeHTML, getJSON, patchJSON, postJSON } from "../api.js";
 import { productImage } from "../media.js";
-import { OWNERS, closeSheet, emptyState, fill, icon, mountShell, openSheet, pageHead, skeleton, toast } from "../shell.js";
+import { OWNERS, closeSheet, currentUser, emptyState, fill, icon, mountShell, openSheet, pageHead, skeleton, toast } from "../shell.js";
 
 const main = mountShell("search");
 document.title = "Search · Shopping Detective";
@@ -18,6 +21,7 @@ const params = new URLSearchParams(location.search);
 const query = (params.get("q") || "").trim();
 // The latest search hits, so Edit can open the product the button belongs to.
 let hits = [];
+const user = currentUser();
 
 const $ = (id) => document.getElementById(id);
 
@@ -39,7 +43,7 @@ main.innerHTML = `
   <section class="card" aria-labelledby="h-results">
     <div class="card-head">
       <h2 id="h-results">${query ? "Search ranking" : "Catalogue"}</h2>
-      <button class="btn primary" type="button" id="add-product">${icon("plus")} Add product</button>
+      ${user ? `<button class="btn primary" type="button" id="add-product">${icon("plus")} Add product</button>` : ""}
     </div>
     <p class="pg-hint" id="ranking-note"></p>
     <div id="results">${skeleton(4)}</div>
@@ -63,7 +67,7 @@ $("ranking-note").textContent = query
   ? "Best matches first. 100 is the same barcode, 90 the same name."
   : "Every product, A to Z. Use the search box to rank them.";
 
-$("add-product").addEventListener("click", () => openProductForm(null));
+$("add-product")?.addEventListener("click", () => openProductForm(null));
 $("match-form").addEventListener("submit", findMatch);
 load();
 
@@ -101,7 +105,7 @@ function showHits(box, rows) {
           <a class="t link" href="/product/${product.id}">${escapeHTML(product.name)}</a>
           <div class="s">${escapeHTML(subtitle(product))}</div>
         </div>
-        <div class="pg-row-end">${score}<div><button class="link" type="button" data-edit="${product.id}">Edit</button></div></div>
+        <div class="pg-row-end">${score}${user ? `<div><button class="link" type="button" data-edit="${product.id}">Edit</button></div>` : ""}</div>
       </div>`;
     })
     .join("");
@@ -147,11 +151,18 @@ function openProductForm(product) {
     load();
   };
   const read = (id) => sheet.querySelector(id).value.trim();
+  const form = sheet.querySelector("#product-form");
+  const submit = form.querySelector('[type="submit"]');
 
-  sheet.querySelector("#product-form").addEventListener("submit", async (event) => {
+  form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const name = read("#pf-name");
     if (!name) return fail("Enter a name.");
+    // The buttons stay disabled until the answer comes: a double click on "Add product"
+    // (or on Save) sends one request, so it cannot create or save the product twice.
+    if (submit.disabled) return;
+    const buttons = [...form.querySelectorAll("button")];
+    buttons.forEach((button) => (button.disabled = true));
     // One entry per optional field. Create skips an empty box. Edit sends it,
     // so clearing the box clears the field (an empty barcode becomes no barcode).
     const optional = {
@@ -168,11 +179,13 @@ function openProductForm(product) {
     const result = product
       ? await patchJSON(`/api/products/${product.id}`, body)
       : await postJSON("/api/products", body);
+    buttons.forEach((button) => (button.disabled = false));
     if (result.state === "data") return saved(product ? "Product saved" : "Product added");
     fail(result.message || "Could not save the product.");
   });
 
   sheet.querySelector("#pf-delete")?.addEventListener("click", async () => {
+    if (!window.confirm(`Delete the product "${product.name}"?`)) return;
     const result = await deleteJSON(`/api/products/${product.id}`);
     if (result.state === "data") return saved("Product deleted");
     fail(result.message || "Could not delete the product.");
