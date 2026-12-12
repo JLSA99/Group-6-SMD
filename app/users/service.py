@@ -4,6 +4,7 @@ import hashlib
 import hmac
 import secrets
 
+from sqlalchemy import true
 from sqlalchemy.orm import Session
 
 from app.users import models, schemas
@@ -130,6 +131,16 @@ def delete_alert(db: Session, alert):
 # ---------- Alerts against the current lowest price ----------
 
 
+def active_alerts_query(db: Session, user_id):
+    """The alerts of a user that are not paused."""
+    # == true(), not .is_(True): that one becomes "IS 1", which Azure SQL (SQL Server) refuses.
+    return (
+        db.query(models.PriceAlert)
+        .filter(models.PriceAlert.user_id == user_id, models.PriceAlert.is_active == true())
+        .order_by(models.PriceAlert.id)
+    )
+
+
 def alert_status(db: Session, user_id, get_lowest_offer):
     """Each active alert of a user next to the current lowest price of its product.
 
@@ -137,12 +148,7 @@ def alert_status(db: Session, user_id, get_lowest_offer):
     returns the cheapest current offer, or None if the product has no prices yet.
     An alert is triggered when that price is at or below the target, in the same currency.
     """
-    alerts = (
-        db.query(models.PriceAlert)
-        .filter(models.PriceAlert.user_id == user_id, models.PriceAlert.is_active.is_(True))
-        .order_by(models.PriceAlert.id)
-        .all()
-    )
+    alerts = active_alerts_query(db, user_id).all()
 
     lowest_by_product = {}  # ask prices only once per product
     result = []
