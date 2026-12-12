@@ -1,10 +1,10 @@
 // Slot: the "Add to list" button on the product page. Owner: Susana P. (baskets).
 // The product page calls openAddToList(product) when the button is clicked.
 //   product: { id, name, ... }
-// Adds the product to one of my lists (PATCH /api/baskets/{id} with all its items),
-// or creates a new list with it (POST /api/baskets).
+// Adds the product to one of my lists (POST /api/baskets/{id}/items, on the server, so the
+// quantities add up there), or creates a new list with it (POST /api/baskets).
 
-import { escapeHTML, getJSON, patchJSON, postJSON } from "../api.js";
+import { escapeHTML, getJSON, postJSON } from "../api.js";
 import { closeSheet, currentUser, openSheet, signUpState, toast } from "../shell.js";
 
 const NEW = "new"; // value of the "New list" option
@@ -47,29 +47,37 @@ export async function openAddToList(product) {
     $("al-msg").className = "form-msg err";
   };
 
+  const submit = $("add-to-list").querySelector('[type="submit"]');
+  let saving = false; // a double click adds the product (or creates the list) once
+
   $("add-to-list").addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (saving) return;
     const quantity = Number($("al-qty").value);
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 1000) return fail("Quantity is 1 to 1000.");
 
+    const name = $("al-name").value.trim();
+    if ($("al-list").value === NEW && !name) return fail("Give the new list a name.");
+
+    saving = true;
+    submit.disabled = true;
     let saved;
-    if ($("al-list").value === NEW) {
-      const name = $("al-name").value.trim();
-      if (!name) return fail("Give the new list a name.");
-      saved = await postJSON("/api/baskets", {
-        user_id: user.id,
-        name,
-        items: [{ product_id: product.id, quantity }],
-      });
-    } else {
-      const list = lists.find((l) => l.id === Number($("al-list").value));
-      // The PATCH replaces all the items, so send the old ones plus this product.
-      // If the product is already in the list, the quantities add up.
-      const items = list.items.map(({ product_id, quantity: q }) => ({ product_id, quantity: q }));
-      const existing = items.find((i) => i.product_id === product.id);
-      if (existing) existing.quantity = Math.min(existing.quantity + quantity, 1000);
-      else items.push({ product_id: product.id, quantity });
-      saved = await patchJSON(`/api/baskets/${list.id}?user_id=${user.id}`, { items });
+    try {
+      if ($("al-list").value === NEW) {
+        saved = await postJSON("/api/baskets", {
+          user_id: user.id,
+          name,
+          items: [{ product_id: product.id, quantity }],
+        });
+      } else {
+        // Added on the server: if the product is already in the list, the quantities add up
+        // there, from the list as it is now (not from the copy this sheet opened with).
+        const url = `/api/baskets/${Number($("al-list").value)}/items?user_id=${user.id}`;
+        saved = await postJSON(url, { product_id: product.id, quantity });
+      }
+    } finally {
+      saving = false;
+      submit.disabled = false;
     }
 
     if (saved.state !== "data") return fail(saved.message || "Could not save the list.");

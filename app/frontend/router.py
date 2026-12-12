@@ -12,6 +12,7 @@ To add a page for your module: add a script in static/js/pages/ and its address 
 here, to PAGES in static/js/main.js and to the page list in nginx.conf.
 """
 
+import mimetypes
 import re
 from pathlib import Path
 
@@ -43,6 +44,9 @@ SECURITY_HEADERS = {
 }
 
 router = APIRouter(include_in_schema=False)
+# Windows' Python does not know .webp (our product pictures) and would send it as
+# application/octet-stream; this keeps the right type on every machine.
+mimetypes.add_type("image/webp", ".webp")
 static_files = StaticFiles(directory=STATIC_DIR)
 
 

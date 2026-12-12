@@ -21,6 +21,8 @@ ROUTES = [
     ("patch", "/api/baskets/1", {"user_id": 1}, {"name": "Gifts"}),
     ("delete", "/api/baskets/1", {"user_id": 1}, None),
     ("get", "/api/baskets/1/cheapest", {"user_id": 1}, None),
+    ("delete", "/api/baskets", {"user_id": 1}, None),
+    ("post", "/api/baskets/1/items", {"user_id": 1}, {"product_id": 11}),
 ]
 
 
@@ -64,6 +66,8 @@ def test_another_users_data_is_403(client, anas_list, method, url, query, body):
 @pytest.mark.parametrize(("method", "url", "query", "body"), ROUTES)
 def test_your_own_data_works(client, anas_list, method, url, query, body):
     expected = {"post": 201, "delete": 204}.get(method, 200)
+    if url.endswith("/items"):  # adding a product answers with the whole list
+        expected = 200
     assert call(client, method, url, query, body).status_code == expected
 
 

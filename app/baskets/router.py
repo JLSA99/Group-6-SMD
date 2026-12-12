@@ -35,6 +35,16 @@ def list_lists(user_id: int, me: int = Depends(current_user_id), db: Session = D
     return service.list_lists(db, user_id)
 
 
+@router.delete("", status_code=204)
+def delete_my_lists(
+    user_id: int, me: int = Depends(current_user_id), db: Session = Depends(get_db)
+):
+    check_user(me, user_id)
+    # DELETE /api/baskets?user_id=1 -> deletes all my lists and their items (account deletion).
+    # 204 even if there were none, so it can safely be called more than once.
+    service.delete_all_lists(db, user_id)
+
+
 # ---------- One list ----------
 # Only numbers ({list_id:int}), so a word after /api/baskets/ is never read as a list id.
 
@@ -67,6 +77,20 @@ def update_list(
 ):
     check_user(me, user_id)
     return service.update_list(db, list_or_404(db, user_id, list_id), data)
+
+
+@router.post("/{list_id:int}/items", response_model=schemas.ShoppingListOut)
+def add_item(
+    list_id: int,
+    user_id: int,
+    item: schemas.ShoppingListItemCreate,
+    me: int = Depends(current_user_id),
+    db: Session = Depends(get_db),
+):
+    check_user(me, user_id)
+    # POST /api/baskets/1/items?user_id=1 {"product_id": 10, "quantity": 2} adds one product
+    # (or adds up its quantity) without sending the whole list, so quick adds never drop one.
+    return service.add_item(db, list_or_404(db, user_id, list_id), item.product_id, item.quantity)
 
 
 @router.delete("/{list_id:int}", status_code=204)
