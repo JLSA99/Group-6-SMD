@@ -55,8 +55,10 @@
   transition: background-color 150ms var(--ease), transform 150ms var(--ease);
 }
 .offer + .offer { box-shadow: 0 -1px 0 var(--line); }
-a.offer:hover { background: var(--raised); box-shadow: none; }
-a.offer:hover + .offer { box-shadow: none; }
+@media (hover: hover) {
+  a.offer:hover { background: var(--raised); box-shadow: none; }
+  a.offer:hover + .offer { box-shadow: none; }
+}
 a.offer:active { transform: scale(0.99); }
 .store-tile {
   width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center;
@@ -77,8 +79,10 @@ a.offer:active { transform: scale(0.99); }
   transition: background-color 150ms var(--ease);
 }
 .offer-go svg { width: 15px; height: 15px; transition: transform 150ms var(--ease); }
-a.offer:hover .offer-go { background: var(--chip); }
-a.offer:hover .offer-go svg { transform: translate(2px, -2px); }
+@media (hover: hover) {
+  a.offer:hover .offer-go { background: var(--chip); }
+  a.offer:hover .offer-go svg { transform: translate(2px, -2px); }
+}
 .offer-go.none { background: none; color: var(--muted); padding: 0; }
 
 /* ---------- price by store ---------- */

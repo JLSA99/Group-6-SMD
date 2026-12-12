@@ -19,8 +19,17 @@ const tileSkeleton = (n = 4) =>
 
 const $ = (id) => document.getElementById(id);
 
+// Greeting by the visitor's local time, with the first name of the signed-in user.
+function greeting(date = new Date()) {
+  const h = date.getHours();
+  const part = h >= 5 && h < 12 ? "Good morning" : h >= 12 && h < 18 ? "Good afternoon" : "Good evening";
+  const first = String(user?.name || "").trim().split(/\s+/)[0];
+  return first ? `${part}, ${first}` : part;
+}
+
 const signedInHTML = () => `
-  <div class="pg-intro"><h1 class="sr-only">Savings dashboard</h1><p class="pg-owner">Savings Dashboard · by ${OWNERS.emile}</p></div>
+  <div class="pg-intro home-intro"><h1 class="page-title">${escapeHTML(greeting())}</h1>
+    <p class="pg-status" id="status" aria-live="polite"></p><p class="pg-owner">Savings Dashboard · by ${OWNERS.emile}</p></div>
   <section class="hero" aria-labelledby="saved-label">
     <div>
       <div class="hero-label" id="saved-label">Saved this month</div>
@@ -59,6 +68,14 @@ function reveal(el, html) {
   requestAnimationFrame(() => el.classList.remove("out"));
 }
 
+// Requests read once and shared by the blocks that use them (and by the status line).
+let summaryReq;
+const summary = () => (summaryReq = getJSON(`/api/purchases/summary?user_id=${user.id}&month=${month}`));
+let triggeredReq;
+const triggeredAlerts = () => (triggeredReq ||= getJSON(`/api/users/alerts/triggered?user_id=${user.id}`));
+let alertsReq;
+const myAlerts = () => (alertsReq ||= getJSON(`/api/users/alerts?user_id=${user.id}`));
+
 // Products are read once and shared by the blocks that show photos.
 let productsCache;
 const products = () => (productsCache ||= getJSON("/api/products"));
@@ -69,7 +86,7 @@ const storeList = () => (storesCache ||= getJSON("/api/stores"));
 //    Expected: GET /api/purchases/summary?user_id=&month=YYYY-MM
 //    -> { saved, spent, budget, currency }
 async function hero() {
-  const r = await getJSON(`/api/purchases/summary?user_id=${user.id}&month=${month}`);
+  const r = await summary();
   if (r.state === "data") {
     const { saved, spent, budget, currency, forecast, over_budget_forecast } = r.data;
     // Saved = market average minus what was paid. Below zero means the purchases cost more
@@ -114,7 +131,7 @@ function budgetHTML({ spent, budget, currency, forecast, over_budget_forecast })
 async function triggered() {
   const box = $("triggered");
   const [r, prods, stores] = await Promise.all([
-    getJSON(`/api/users/alerts/triggered?user_id=${user.id}`),
+    triggeredAlerts(),
     products(),
     storeList(),
   ]);
@@ -184,7 +201,7 @@ async function basket() {
 async function followed() {
   const box = $("followed");
   const [alerts, prods, stores] = await Promise.all([
-    getJSON(`/api/users/alerts?user_id=${user.id}`),
+    myAlerts(),
     products(),
     storeList(),
   ]);
@@ -213,6 +230,35 @@ async function followed() {
         </div></a>`;
     })
     .join("")}</div>`;
+}
+
+// The one line under the greeting: the most relevant thing, from data the blocks above
+// already load (no requests of its own). Shown once its data is in; a failed request
+// is skipped and the next rule decides. The line keeps its height, so nothing jumps.
+//   1. alerts at their target  2. over budget (or on pace for it)  3. saved this month
+//   4. spent with no budget    5. followed prices, none at target   6. follow a price
+const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+function statusText(sum, trig, alerts) {
+  const hits = trig.state === "data" ? trig.data.length : 0;
+  if (hits > 0) return `${count(hits, "price", "prices")} reached your target today.`;
+  const s = sum.state === "data" ? sum.data : null;
+  if (s) {
+    const spent = Number(s.spent);
+    const budget = Number(s.budget);
+    if (budget > 0 && spent > budget) return "You went over your budget this month.";
+    if (s.over_budget_forecast) return "At this pace you will go over your budget this month.";
+    if (Number(s.saved) > 0) return `You saved ${money(s.saved, s.currency)} this month.`;
+    if (spent > 0 && !(budget > 0)) return `You spent ${money(s.spent, s.currency)} this month. Set a budget to track it.`;
+  }
+  const followed = alerts.state === "data" ? new Set(alerts.data.map((a) => a.product_id)).size : 0;
+  if (followed > 0) return `You follow ${count(followed, "price", "prices")}. None is at your target yet.`;
+  return "Follow a price to see when to buy.";
+}
+let statusRun = 0;
+async function status() {
+  const run = ++statusRun;
+  const [sum, trig, alerts] = await Promise.all([summaryReq || summary(), triggeredAlerts(), myAlerts()]);
+  if (run === statusRun) $("status").textContent = statusText(sum, trig, alerts);
 }
 
 // 5. Signed out: the biggest drops of the lowest price over 30 days (prices, public).
@@ -251,11 +297,14 @@ async function drops() {
 if (user) {
   main.innerHTML = signedInHTML();
   // The "Add purchase" shortcut opens the form here; the hero updates once it is saved.
-  $("add-purchase").addEventListener("click", () => openPurchaseForm({ onSaved: hero }));
+  $("add-purchase").addEventListener("click", () =>
+    openPurchaseForm({ onSaved: () => (hero(), status()) }),
+  );
   hero();
   triggered();
   basket();
   followed();
+  status();
 } else {
   main.innerHTML = signedOutHTML();
   drops();
