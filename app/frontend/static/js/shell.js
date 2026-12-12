@@ -19,7 +19,6 @@ export const icons = {
   out: '<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>',
   split: '<path d="M7 7h10v10H7zM3 3h4M17 21h4"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
-  help: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.6M12 17h.01"/>',
   refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/>',
   moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
 };
@@ -264,7 +263,6 @@ export function mountShell(page) {
           <button class="icon-btn theme-toggle pressable" type="button" aria-label="Switch to day mode">
             <span class="ti sun">${icon("sun")}</span><span class="ti moon">${icon("moon")}</span>
           </button>
-          <button class="icon-btn help-btn pressable" type="button" aria-label="How the app is connected" aria-haspopup="dialog">${icon("help")}</button>
           <a class="icon-btn acct-mini pressable" href="/account" aria-label="${user ? "Account: " + escapeHTML(user.name) : "Sign up"}">${icon("user")}</a>
         </header>
         <main class="content" id="content"></main>
@@ -281,8 +279,6 @@ export function mountShell(page) {
   // Theme toggle (also follows the system while the visitor has not chosen).
   applyTheme(currentTheme());
   document.querySelector(".theme-toggle").addEventListener("click", toggleTheme);
-  const help = document.querySelector(".help-btn");
-  help.addEventListener("click", () => import("./architecture.js").then((m) => m.openArchitecture(help)));
   matchMedia("(prefers-color-scheme: light)").addEventListener?.("change", (e) => {
     if (storedTheme() === "system") applyTheme(e.matches ? "light" : "dark", { animate: true });
   });

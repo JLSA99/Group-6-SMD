@@ -11,7 +11,6 @@ const PAGES = {
   "/alerts": "alerts",
   "/stores": "stores",
   "/account": "account",
-  "/architecture": "architecture",
 };
 
 function pageFor(path) {

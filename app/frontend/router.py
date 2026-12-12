@@ -33,7 +33,6 @@ PAGES = {
     "/alerts": "alerts",
     "/stores": "stores",
     "/account": "account",
-    "/architecture": "architecture",
 }
 
 SECURITY_HEADERS = {
