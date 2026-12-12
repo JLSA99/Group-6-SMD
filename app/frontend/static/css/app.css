@@ -106,7 +106,10 @@ button { cursor: pointer; background: none; border: 0; }
   font-size: 14.5px; font-weight: 500; color: var(--muted);
   transition: background-color 150ms var(--ease), color 150ms var(--ease), transform 150ms var(--ease);
 }
-.nav svg { width: 19px; height: 19px; flex: none; }
+.nav svg { width: 20px; height: 20px; flex: none; stroke-width: 1.6; }
+/* Icons have one soft fill shape (class f): hidden, and lit in the accent on the current page. */
+svg .f { fill: currentColor; stroke: none; opacity: 0; transition: opacity 200ms var(--ease); }
+.nav[aria-current="page"] svg .f { opacity: 0.16; }
 @media (hover: hover) { .nav:hover { color: var(--text); background: var(--card); } }
 .nav:active { transform: scale(0.98); }
 .nav[aria-current="page"] { color: var(--text); background: var(--raised); }
