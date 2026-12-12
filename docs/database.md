@@ -73,7 +73,7 @@ Rules:
 | POST | `/api/users/login` | log in with email and password → the user and a new `token`, 401 if either is wrong |
 | GET | `/api/users/{id}` | one user, 404 if unknown |
 | PATCH | `/api/users/{id}` | change name, email or password (only the fields sent) |
-| DELETE | `/api/users/{id}` | delete a user and their alerts → 204 |
+| DELETE | `/api/users/{id}` | delete a user, their alerts, purchases, budgets and shopping lists → 204, 503 (nothing lost from the account, try again) if purchases or baskets fail |
 | POST | `/api/users/alerts` | create a price alert (404 if the user or the product does not exist) |
 | GET | `/api/users/alerts?user_id=` | list price alerts, optionally of one user |
 | GET | `/api/users/alerts/{id}` | one price alert, 404 if unknown |
@@ -95,6 +95,10 @@ app itself), so it works locally and in Docker without changes.
 
 To check that the product of a new alert exists, `users` asks `products` through its API,
 `GET /api/products/{id}` (`app/users/products_client.py`).
+
+When an account is deleted, `users` asks `purchases` and `baskets` to delete the user's data,
+`DELETE /api/purchases?user_id=` and `DELETE /api/baskets?user_id=`, with the user's own token
+(`app/users/account_data_client.py`).
 
 ### Who is asking: the login token (`app/security.py`)
 
