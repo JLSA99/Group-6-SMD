@@ -165,6 +165,7 @@ def test_delete_store(client):
 # so no price is left pointing to a store that is gone.
 def test_store_with_prices_is_not_deleted(client):
     create_store(client)
+    sign_in_for_prices(client)
     client.post("/api/prices/offers", json={"store_id": 1, "product_id": 1, "price": "1.00"})
     assert client.delete("/api/stores/1").status_code == 409
     assert client.get("/api/stores/1").status_code == 200
@@ -180,10 +181,22 @@ def test_names_and_websites_are_checked(client):
     assert client.post("/api/stores", json={**NEW_STORE, "name": "amazon"}).status_code == 409
 
 
+# Adding a price needs a signed-in user (prices module). If the test is not signed in yet,
+# sign up a user for it and keep its token on the client.
+def sign_in_for_prices(client):
+    if "Authorization" in client.headers:
+        return
+    user = {"email": "prices-tester@example.com", "name": "Tester", "password": "secret123"}
+    response = client.post("/api/users", json=user)
+    assert response.status_code == 201
+    client.headers["Authorization"] = f"Bearer {response.json()['token']}"
+
+
 # Calculated result: share of best prices
 # Step 16: A helper that saves the price of one product in one store through the API,
 # and checks that it was created (201).
 def add_price(client, store_id, product_id, price):
+    sign_in_for_prices(client)
     offer = {"store_id": store_id, "product_id": product_id, "price": price}
     response = client.post("/api/prices/offers", json=offer)
     assert response.status_code == 201
