@@ -465,6 +465,12 @@ body.sheet-open .sheet { transform: none; visibility: visible; transition-delay:
 }
 .qty input.qty-n[type="number"]:focus { box-shadow: none; }
 .qty-add { width: 32px; height: 32px; border-radius: 10px; border: 1px solid var(--line); flex: none; }
+/* Phones: 44px touch targets. */
+@media (max-width: 768px) {
+  .qty { height: 44px; }
+  .qty-btn { width: 44px; }
+  .qty-add { width: 44px; height: 44px; }
+}
 .qty-add:hover { border-color: var(--input-line); }
 .qty-wrap { display: inline-flex; vertical-align: middle; }
 
