@@ -43,6 +43,8 @@ class UserUpdate(BaseModel):
     email: str | None = Field(default=None, max_length=255, pattern=EMAIL_PATTERN)
     name: str | None = Field(default=None, min_length=1, max_length=100)
     password: str | None = Field(default=None, min_length=8, max_length=128)
+    # Needed to change the email or the password.
+    current_password: str | None = Field(default=None, max_length=128)
 
 
 class LoginIn(BaseModel):
